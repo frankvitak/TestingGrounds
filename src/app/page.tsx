@@ -73,12 +73,12 @@ function SearchPageContent() {
 
   // Unscoped facets for the make filter (all makes, not filtered by current selection)
   const { facets: unscopedFacets } = useFacets({
-    condition: filters.condition,
+    condition: filters.condition ?? "used",
   });
 
   // Scoped facets for model/trim and other filters (filtered by selected make)
   const { facets } = useFacets({
-    condition: filters.condition,
+    condition: filters.condition ?? "used",
     make: filters.make,
   });
 
@@ -184,7 +184,7 @@ function SearchPageContent() {
       <div className="flex min-h-0 flex-1 gap-8 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Sidebar */}
         <FilterSidebar
-          condition={filters.condition}
+          condition={filters.condition ?? "used"}
           make={filters.make}
           model={filters.model}
           trim={filters.trim}
@@ -241,7 +241,7 @@ function SearchPageContent() {
               found={found}
               isLoading={isLoading}
               sort={filters.sort}
-              condition={filters.condition}
+              condition={filters.condition ?? "used"}
               onSortChange={setSort}
               onOpenFilters={openMobileFilter}
               activeFilterCount={activeFilterCount}
