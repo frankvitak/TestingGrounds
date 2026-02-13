@@ -1,0 +1,15 @@
+version: 0.0
+os: linux
+files:
+  - source: /
+    destination: /var/www/car-search-2
+
+hooks:
+  AfterInstall:
+    - location: aws/scripts/after-install-production.sh
+      timeout: 900
+      runas: root
+  ApplicationStart:
+    - location: aws/scripts/application-start-production.sh
+      timeout: 300
+      runas: root

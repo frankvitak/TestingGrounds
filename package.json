@@ -1,0 +1,45 @@
+{
+  "name": "car2",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "deploy-staging": "aws deploy push --application-name car-search-2-Staging --s3-location s3://caredge-codedeploy-artifacts/car-search-2-staging.zip --ignore-hidden-files --source . && aws deploy create-deployment --application-name car-search-2-Staging --deployment-group-name car-search-2-Staging-deployment-group --s3-location bucket=caredge-codedeploy-artifacts,key=car-search-2-staging.zip,bundleType=zip --file-exists-behavior OVERWRITE",
+    "deploy-production": "rm -f appspec.yml && cp appspec-production.yml appspec.yml && aws deploy push --application-name car-search-2-Production --s3-location s3://caredge-codedeploy-artifacts/car-search-2-production.zip --ignore-hidden-files --source . && aws deploy create-deployment --application-name car-search-2-Production --deployment-group-name car-search-2-Production-deployment-group --s3-location bucket=caredge-codedeploy-artifacts,key=car-search-2-production.zip,bundleType=zip --file-exists-behavior OVERWRITE"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^6.37.3",
+    "@hookform/resolvers": "^3.3.4",
+    "@tanstack/react-query": "^5.90.21",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "lucide-react": "^0.563.0",
+    "next": "16.1.6",
+    "nuqs": "^2.8.8",
+    "radix-ui": "^1.4.3",
+    "react": "19.2.3",
+    "react-confetti": "^6.1.0",
+    "react-dom": "19.2.3",
+    "react-hook-form": "^7.51.4",
+    "tailwind-merge": "^3.4.0",
+    "typesense": "^3.0.1",
+    "zod": "^4.3.6",
+    "zustand": "^5.0.11"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.6",
+    "shadcn": "^3.8.4",
+    "tailwindcss": "^4",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "^5"
+  }
+}

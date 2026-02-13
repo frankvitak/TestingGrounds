@@ -1,0 +1,71 @@
+### Infrastructure Planning for App Rebuild
+
+- Talking infra for the pieces we’re pulling out
+- Spec first approach for Car Search and Pro components
+- Need to establish deployment environments and CI/CD pipeline
+  - Use existing dealer transparency deployment as template
+  - Staging environments ready before production rollout
+  - DNS entries and load balancer setup (5 minutes manual work)
+  - Kubernetes for production scaling, EC2 for initial development
+
+### Current Monolith Challenges
+
+- MyCarEdge making 30+ cross-origin API calls
+- 909 database migrations in current app
+- Dealer transparency team committing directly to main (causing deployment loops)
+  - Need proper PR workflow implementation
+  - GitHub Actions workflows crashing from continuous deployments
+
+### Data Architecture Strategy
+
+- PostgreSQL read-only layer available as central connection point
+- TypeSense cluster sufficient for search functionality
+  - Current performance: all queries under 0.5 seconds
+  - Budget constraints limit scaling beyond current capacity
+- Create small services for data fetching instead of massive decomposition
+  - Build standalone APIs for user data, vehicle data
+  - Eliminate back-and-forth API calls between services
+
+### AgentForce Development Tool
+
+- Adam built automated coding system over weekend
+  - Task manager + PM agent distributing work to coding agents
+  - Successfully fixing bugs and adding features to dealer transparency
+  - Agents have repository access and create PRs automatically
+- Current limitations require human oversight
+  - Doesn’t always check which repository it’s working in
+  - Code quality needs senior engineer review
+  - Better suited for iteration on existing patterns than greenfield development
+
+### Car Search Requirements
+
+- Basic functionality: make, model, ZIP code search
+- TypeSense integration for all filtering
+  - UI abstractions translate to TypeSense parameters
+  - Existing facets and logic documented in detailed spec
+- Vehicle Detail Page (VDP) data requirements
+  - No authentication, favorites, or comparison features initially
+  - Focus on core search and negotiation entry point
+
+### Development Approach
+
+- Start with TypeSense + PostgreSQL connections
+- Avoid MyCarEdge API dependencies for new services
+- Use Claude/AI tools for rapid prototyping
+  - Establish coding standards and guidelines first
+  - Create templates based on dealer transparency tech stack
+- Connect to production TypeSense for development (low volume, safe)
+
+### Technical Stack Decisions
+
+- Next.js framework with Prisma
+- Copy dealer transparency deployment pattern
+- Local development initially, then staging deployment
+- Vercel acceptable for testing, migrate to proper infrastructure later
+
+### Next Steps
+
+- Build basic car search today using Claude with TypeSense integration
+- Jeremy and Aidan to establish service architecture patterns this afternoon
+- Create PostgreSQL views for additional data requirements as needed
+- Set up proper CI/CD pipeline once initial app is functional
