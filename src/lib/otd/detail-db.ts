@@ -6,7 +6,7 @@
  * Non-detailed negotiations (neg-005 through neg-012) fall back gracefully.
  */
 
-import { ChatMessage, NegotiationStatus, getNegotiationById, getChatMessages } from "./db";
+import { ChatMessage, NegotiationStatus, getChatMessages } from "./db";
 
 // ---------------------------------------------------------------------------
 // Types

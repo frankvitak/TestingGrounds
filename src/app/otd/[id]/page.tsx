@@ -11,16 +11,23 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, LayoutDashboard } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getNegotiationById, getChatMessages } from "@/lib/otd/db";
 import {
   getNegotiationDetail,
   getDetailChatMessages,
 } from "@/lib/otd/detail-db";
 import { useOTDStore } from "@/lib/stores/otd-store";
+import { getVehicleByVin } from "@/lib/search/mock-listings";
+import {
+  buildDetailFromDbNeg,
+  buildDetailFromStoreNeg,
+  buildStarterChatMessages,
+} from "@/lib/otd/build-detail";
 import DetailPageClient from "@/components/otd/detail/DetailPageClient";
 
 export default function OTDDetailPage({
@@ -31,8 +38,14 @@ export default function OTDDetailPage({
   const { id } = use(params);
   const { user, isLoaded } = useUser();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { negotiations } = useOTDStore();
   const [hydrated, setHydrated] = useState(false);
+
+  // Determine where the user came from for the back button
+  const fromParam = searchParams.get("from");
+  const backHref = fromParam || null; // e.g. "/vehicles/new/mock-001"
+  const backLabel = fromParam?.startsWith("/vehicles") ? "Back to vehicle" : "Back";
 
   useEffect(() => {
     setHydrated(true);
@@ -74,38 +87,91 @@ export default function OTDDetailPage({
     );
   }
 
-  // Build vehicle title from whichever source we have
-  const vehicleTitle = dbNeg
-    ? `${dbNeg.vehicleYear} ${dbNeg.vehicleMake} ${dbNeg.vehicleModel} ${dbNeg.vehicleTrim}`
-    : storeNeg
-      ? `VIN ${storeNeg.vin}`
-      : "Unknown Vehicle";
+  // Try to resolve full detail: hand-crafted first, then generated from catalog
+  const handCraftedDetail = getNegotiationDetail(id);
+  const detail = handCraftedDetail
+    ?? (dbNeg ? buildDetailFromDbNeg(dbNeg) : undefined)
+    ?? (storeNeg ? buildDetailFromStoreNeg(storeNeg) : undefined);
 
-  // Try to load extended detail data (only exists for db.ts negotiations)
-  const detail = getNegotiationDetail(id);
-  const chatMessages = detail
+  const chatMessages = handCraftedDetail
     ? getDetailChatMessages(id)
+    : detail
+      ? buildStarterChatMessages(
+          detail.negotiationId,
+          getVehicleByVin(detail.vin)!,
+          detail.lowestOtdPrice
+        )
+      : dbNeg
+        ? getChatMessages(id)
+        : [];
+
+  // Build vehicle title from detail or base negotiation
+  const vehicleTitle = detail
+    ? `${detail.vehicleYear} ${detail.vehicleMake} ${detail.vehicleModel} ${detail.vehicleTrim}`
     : dbNeg
-      ? getChatMessages(id)
-      : [];
+      ? `${dbNeg.vehicleYear} ${dbNeg.vehicleMake} ${dbNeg.vehicleModel} ${dbNeg.vehicleTrim}`
+      : storeNeg
+        ? `VIN ${storeNeg.vin}`
+        : "Unknown Vehicle";
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--background)]">
-      {/* Header with breadcrumb */}
+      {/* Header with logo, back navigation, dashboard link, and breadcrumbs */}
       <header className="shrink-0 z-30 border-b border-[var(--border)] bg-[var(--card)]">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center gap-3">
+          <div className="flex h-16 items-center justify-between">
+            <div className="flex items-center gap-3 min-w-0">
+              {/* Logo → home */}
+              <Link href="/" className="shrink-0">
+                <Image
+                  src="/ce-logo-blue.svg"
+                  alt="CarEdge"
+                  width={140}
+                  height={32}
+                  priority
+                />
+              </Link>
+
+              <div className="h-6 w-px bg-[var(--border)]" />
+
+              {/* Contextual back button — goes to previous page (VDP, listings, or dashboard) */}
+              {backHref ? (
+                <Link
+                  href={backHref}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  {backLabel}
+                </Link>
+              ) : (
+                <button
+                  onClick={() => router.back()}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Back
+                </button>
+              )}
+
+              {/* Breadcrumb trail */}
+              <ChevronRight className="h-4 w-4 text-[var(--muted-foreground)] shrink-0" />
+              <span className="text-sm text-[var(--muted-foreground)] shrink-0">
+                OTD Detail
+              </span>
+              <ChevronRight className="h-4 w-4 text-[var(--muted-foreground)] shrink-0" />
+              <span className="text-sm font-medium text-[var(--foreground)] truncate">
+                {vehicleTitle}
+              </span>
+            </div>
+
+            {/* Persistent dashboard link — always accessible */}
             <Link
               href="/otd"
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors shrink-0 ml-4"
             >
-              <ArrowLeft className="h-4 w-4" />
-              My Negotiations
+              <LayoutDashboard className="h-4 w-4" />
+              <span className="hidden sm:inline">Negotiation Dashboard</span>
             </Link>
-            <ChevronRight className="h-4 w-4 text-[var(--muted-foreground)]" />
-            <span className="text-sm font-medium text-[var(--foreground)] truncate">
-              {vehicleTitle}
-            </span>
           </div>
         </div>
       </header>
@@ -114,49 +180,15 @@ export default function OTDDetailPage({
       <main className="flex-1 overflow-hidden mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 w-full">
         {detail ? (
           <DetailPageClient detail={detail} chatMessages={chatMessages} />
-        ) : dbNeg ? (
-          /* Fallback for db.ts negotiations without extended detail data */
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden mt-6">
-            <div className="relative w-full aspect-video bg-[var(--muted)]">
-              <img
-                src={dbNeg.vehicleImage}
-                alt={vehicleTitle}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="p-6">
-              <h1 className="text-2xl font-bold text-[var(--foreground)]">
-                {vehicleTitle}
-              </h1>
-              <p className="mt-1 text-[var(--muted-foreground)]">
-                {dbNeg.dealershipName}
-              </p>
-              <div className="mt-4 inline-flex items-center rounded-full bg-[var(--muted)] px-3 py-1 text-sm font-medium text-[var(--foreground)]">
-                {dbNeg.status}
-              </div>
-              <div className="mt-8 rounded-lg border border-dashed border-[var(--border)] p-8 text-center">
-                <p className="text-[var(--muted-foreground)]">
-                  Detailed negotiation view is not yet available for this
-                  vehicle.
-                </p>
-                <p className="text-sm text-[var(--muted-foreground)] mt-1">
-                  Check back soon for offer history, dealer communication, and
-                  negotiation timeline.
-                </p>
-              </div>
-            </div>
-          </div>
         ) : (
-          /* Fallback for Zustand-only negotiations (user-created) */
+          /* Bare fallback — vehicle not found in catalog */
           <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden mt-6">
             <div className="p-6">
               <h1 className="text-2xl font-bold text-[var(--foreground)]">
                 {vehicleTitle}
               </h1>
               <div className="mt-4 inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-800">
-                {storeNeg?.status === "has_otd"
-                  ? "OTD Offer Received"
-                  : "Waiting for Dealer Response"}
+                Waiting for Dealer Response
               </div>
               <div className="mt-8 rounded-lg border border-dashed border-[var(--border)] p-8 text-center">
                 <p className="text-[var(--muted-foreground)]">

@@ -117,10 +117,22 @@ export async function GET(request: NextRequest) {
         sort,
         condition,
         make,
+        model,
+        trim,
+        body_type,
+        fuel_type,
+        exterior_color,
+        interior_color,
+        drivetrain,
+        transmission,
+        engine,
+        powertrain_type,
         year_min: ranges.year_min,
         year_max: ranges.year_max,
         price_min: ranges.price_min,
         price_max: ranges.price_max,
+        mileage_min: ranges.mileage_min,
+        mileage_max: ranges.mileage_max,
       });
       return NextResponse.json(result);
     }

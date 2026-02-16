@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { useOTDStore } from "@/lib/stores/otd-store";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
@@ -37,6 +37,7 @@ export function useOTDCTAState(
   context: "listing" | "vdp" = "listing"
 ): OTDCTAStateResult {
   const router = useRouter();
+  const pathname = usePathname();
   const { isSignedIn, isLoaded } = useUser();
   const { openSignIn } = useAuthModal();
   const { getStatus, getBestOTD, getNegotiation } = useOTDStore();
@@ -95,12 +96,13 @@ export function useOTDCTAState(
   }, [showProData, activeCTAId, ctaStore]);
 
   const handleClick = useCallback(() => {
+    const fromQuery = pathname ? `?from=${encodeURIComponent(pathname)}` : "";
     switch (state) {
       case "pro-has-otd":
-        if (negotiation) router.push(`/otd/${negotiation.negotiationId}`);
+        if (negotiation) router.push(`/otd/${negotiation.negotiationId}${fromQuery}`);
         break;
       case "pro-pending":
-        if (negotiation) router.push(`/otd/${negotiation.negotiationId}`);
+        if (negotiation) router.push(`/otd/${negotiation.negotiationId}${fromQuery}`);
         break;
       case "pro-none":
         setRequestModalOpen(true);
@@ -115,7 +117,7 @@ export function useOTDCTAState(
         openSignIn();
         break;
     }
-  }, [state, negotiation, vehicleVin, router, trackNonProClick, openSignIn]);
+  }, [state, negotiation, vehicleVin, router, pathname, trackNonProClick, openSignIn]);
 
   return {
     state,

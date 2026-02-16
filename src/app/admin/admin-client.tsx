@@ -94,11 +94,13 @@ function AdminPanelContent({ email }: { email: string }) {
   const otdStore = useOTDStore();
 
   const handleResetTestData = () => {
-    otdStore.resetNegotiations();
-    otdStore.createNegotiation("1G1YB2D48R5678901");
-    otdStore.createNegotiation("4T1BF1FK5FU123456");
-    otdStore.setOTDPrice("4T1BF1FK5FU123456", 26500);
-    alert("Test data reset! Check the listings for:\n- Corvette: Waiting for Dealer\n- Camry: Best OTD $26,500");
+    otdStore.seedDemoData();
+    alert(
+      "Demo data seeded! 7 negotiations loaded:\n" +
+      "- Camry, Accord, Outback, Mustang, Corvette → Has OTD\n" +
+      "- CX-5, Tucson → Waiting for Dealer\n" +
+      "- Other vehicles → No negotiation"
+    );
   };
 
   return (
@@ -172,12 +174,13 @@ function AdminPanelContent({ email }: { email: string }) {
         </div>
         <div className="space-y-4 rounded-lg border p-4">
           <p className="text-sm text-muted-foreground">
-            Initialize test OTD negotiations for the mock vehicles:
+            Seed demo OTD negotiations matching db.ts data:
           </p>
-          <ul className="text-sm space-y-2 text-muted-foreground">
-            <li>✓ Corvette (mock-002): Pending negotiation</li>
-            <li>✓ Camry (mock-003): Has OTD offer ($26,500)</li>
-            <li>✓ Other vehicles: No negotiation</li>
+          <ul className="text-sm space-y-1 text-muted-foreground">
+            <li>✓ Camry: OTD $29,875 | Accord: OTD $31,500</li>
+            <li>✓ Outback: OTD $38,200 | Mustang: OTD $33,100</li>
+            <li>✓ Corvette: OTD $65,200</li>
+            <li>✓ CX-5, Tucson: Pending (waiting for dealer)</li>
           </ul>
           <Button
             variant="default"

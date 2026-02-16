@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useOTDStore } from "@/lib/stores/otd-store";
 import type { VehicleListing } from "@/types/listing";
 
@@ -25,6 +25,7 @@ export function RequestOTDModal({
   vehicle,
 }: RequestOTDModalProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { createNegotiation } = useOTDStore();
   const [submitted, setSubmitted] = useState(false);
   const [negotiationId, setNegotiationId] = useState<string>("");
@@ -53,8 +54,9 @@ export function RequestOTDModal({
   };
 
   const handleViewDetails = () => {
+    const fromQuery = pathname ? `?from=${encodeURIComponent(pathname)}` : "";
     handleReset();
-    router.push(`/otd/${negotiationId}`);
+    router.push(`/otd/${negotiationId}${fromQuery}`);
   };
 
   if (!isOpen) return null;
