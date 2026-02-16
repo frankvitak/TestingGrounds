@@ -45,6 +45,10 @@ interface CTATestState {
   getActiveVdpLabel: () => string;
 }
 
+/** Max click records to keep in localStorage (rolling window) */
+const MAX_CLICKS = 5000;
+const MAX_SESSIONS = 5000;
+
 const DEFAULT_LISTING: CTAVariant[] = [
   { id: "listing-default", label: "Get Your Verified OTD", createdAt: "2026-01-01" },
 ];
@@ -112,10 +116,12 @@ export const useCTATests = create<CTATestState>()(
         const s = get();
         if (s.clickedSessions.includes(key)) return; // already counted
         const date = new Date().toISOString().slice(0, 10);
-        set((s) => ({
-          clicks: [...s.clicks, { ctaId, date, sessionId }],
-          clickedSessions: [...s.clickedSessions, key],
-        }));
+        const newClicks = [...s.clicks, { ctaId, date, sessionId }];
+        const newSessions = [...s.clickedSessions, key];
+        set({
+          clicks: newClicks.length > MAX_CLICKS ? newClicks.slice(-MAX_CLICKS) : newClicks,
+          clickedSessions: newSessions.length > MAX_SESSIONS ? newSessions.slice(-MAX_SESSIONS) : newSessions,
+        });
       },
 
       getActiveListingLabel: () => {

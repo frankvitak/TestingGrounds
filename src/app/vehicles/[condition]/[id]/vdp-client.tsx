@@ -3,32 +3,10 @@
 import Link from "next/link";
 import { ArrowLeft, MapPin, Zap, Gauge, Calendar } from "lucide-react";
 import { OTDCTAButton } from "@/components/otd-cta-button";
-
-interface Vehicle {
-  id: string;
-  vin: string;
-  year: number;
-  make: string;
-  model: string;
-  trim: string;
-  price: number;
-  mileage: number;
-  photos: string[];
-  dealer_name: string;
-  dealer_location: string;
-  distance: number;
-  engine: string;
-  transmission: string;
-  drivetrain: string;
-  fuel_type: string;
-  powertrain_type: string;
-  exterior_color: string;
-  interior_color: string;
-  body_type: string;
-}
+import type { VehicleListing } from "@/types/listing";
 
 interface VDPClientProps {
-  vehicle: Vehicle;
+  vehicle: VehicleListing;
 }
 
 export function VDPClient({ vehicle }: VDPClientProps) {
@@ -184,7 +162,7 @@ export function VDPClient({ vehicle }: VDPClientProps) {
             </div>
 
             {/* CTA Button - unified state management via OTDCTAButton */}
-            <OTDCTAButton size="lg" vehicle={vehicle as any} context="vdp" />
+            <OTDCTAButton size="lg" vehicle={vehicle} context="vdp" />
           </div>
         </div>
       </div>

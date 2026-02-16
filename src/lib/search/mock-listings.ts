@@ -9,7 +9,7 @@
 
 import type { SearchResponse } from "@/types/search";
 
-const MOCK_VEHICLES = [
+export const MOCK_VEHICLES = [
   {
     id: "mock-001",
     vin: "5UXCR6C0XL9C83712",

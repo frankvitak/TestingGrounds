@@ -28,4 +28,7 @@ export interface VehicleListing {
   in_transit: boolean;
   carfax_1_owner: boolean;
   carfax_clean_title: boolean;
+  dealer_location?: string;
+  distance?: number;
+  condition?: "new" | "used" | "certified";
 }

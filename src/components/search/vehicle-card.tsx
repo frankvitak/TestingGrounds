@@ -110,10 +110,6 @@ export function VehicleCard({ vehicle, condition, className }: VehicleCardProps)
           <OTDCTAButton
             vehicle={vehicle}
             size="sm"
-            onClick={() => {
-              // Will add modal functionality later
-              console.log("Get OTD clicked for", vehicle.id);
-            }}
           />
         </div>
       </div>
