@@ -25,7 +25,7 @@ export interface DevToolsState {
 export const useDevTools = create<DevToolsState>()(
   persist(
     (set, get) => ({
-      useMockListings: false,
+      useMockListings: true,
       toggleMockListings: () => {
         const current = get().useMockListings;
         set({ useMockListings: !current });
