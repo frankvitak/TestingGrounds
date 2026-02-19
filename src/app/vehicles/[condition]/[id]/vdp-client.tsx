@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -95,6 +95,10 @@ export function VDPClient({ vehicle }: VDPClientProps) {
   const title = `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.trim}`;
   const images = vehicle.photos?.length ? vehicle.photos : [vehicle.photo_url];
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [prevImageIndex, setPrevImageIndex] = useState<number | null>(null);
+  const [flipDirection, setFlipDirection] = useState<"next" | "prev">("next");
+  const [isFlipping, setIsFlipping] = useState(false);
+  const flipTimeout = useRef<ReturnType<typeof setTimeout>>();
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const isPro = useFeatureFlags((s) => s.showProData);
@@ -111,10 +115,23 @@ export function VDPClient({ vehicle }: VDPClientProps) {
     handleClick: handleCTAClick,
   } = useOTDCTAState(vehicle, vehicle.vin, "vdp");
 
+  const flipTo = useCallback((nextIdx: number, dir: "next" | "prev") => {
+    if (isFlipping) return;
+    setPrevImageIndex(currentImageIndex);
+    setCurrentImageIndex(nextIdx);
+    setFlipDirection(dir);
+    setIsFlipping(true);
+    clearTimeout(flipTimeout.current);
+    flipTimeout.current = setTimeout(() => {
+      setIsFlipping(false);
+      setPrevImageIndex(null);
+    }, 1000);
+  }, [currentImageIndex, isFlipping]);
+
   const prevImage = () =>
-    setCurrentImageIndex((i) => (i === 0 ? images.length - 1 : i - 1));
+    flipTo(currentImageIndex === 0 ? images.length - 1 : currentImageIndex - 1, "prev");
   const nextImage = () =>
-    setCurrentImageIndex((i) => (i === images.length - 1 ? 0 : i + 1));
+    flipTo(currentImageIndex === images.length - 1 ? 0 : currentImageIndex + 1, "next");
 
   return (
     <div className="min-h-screen bg-background">
@@ -244,32 +261,69 @@ export function VDPClient({ vehicle }: VDPClientProps) {
           {/* ─── Right: Image + Market Insights (independent stack) ─── */}
           <div className="lg:col-span-2">
             <div className="flex flex-col gap-6">
-              {/* Image Carousel */}
+              {/* Image Carousel with Slide Animation */}
               <div className="rounded-xl border bg-card overflow-hidden">
                 <div
-                  className="relative bg-muted cursor-pointer"
+                  className="relative bg-muted cursor-pointer overflow-hidden"
                   style={{ height: "400px" }}
-                  onClick={() => setLightboxOpen(true)}
+                  onClick={() => !isFlipping && setLightboxOpen(true)}
                 >
-                  <img
-                    src={images[currentImageIndex]}
-                    alt={title}
-                    className="w-full h-full object-contain"
-                  />
-                  <div className="absolute bottom-3 right-3 bg-black/70 text-white px-3 py-1 rounded-lg text-xs font-medium">
+                  {/* Previous image (slides out) */}
+                  {isFlipping && prevImageIndex !== null && (
+                    <div
+                      className="absolute inset-0 transition-transform duration-1000 ease-in-out"
+                      style={{
+                        transform: flipDirection === "next" ? "translateX(-100%)" : "translateX(100%)",
+                      }}
+                    >
+                      <img
+                        src={images[prevImageIndex]}
+                        alt={title}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                  )}
+
+                  {/* Current image (slides in) */}
+                  <div
+                    className="absolute inset-0 transition-transform duration-1000 ease-in-out"
+                    style={{
+                      transform: isFlipping ? "translateX(0)" :
+                        prevImageIndex !== null ? "translateX(0)" : undefined,
+                    }}
+                    ref={(el) => {
+                      // Force the entering image to start off-screen before animating
+                      if (el && isFlipping) {
+                        el.style.transform = flipDirection === "next" ? "translateX(100%)" : "translateX(-100%)";
+                        requestAnimationFrame(() => {
+                          requestAnimationFrame(() => {
+                            el.style.transform = "translateX(0)";
+                          });
+                        });
+                      }
+                    }}
+                  >
+                    <img
+                      src={images[currentImageIndex]}
+                      alt={title}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+
+                  <div className="absolute bottom-3 right-3 bg-black/70 text-white px-3 py-1 rounded-lg text-xs font-medium z-10">
                     {currentImageIndex + 1} / {images.length}
                   </div>
                   {images.length > 1 && (
                     <>
                       <button
                         onClick={(e) => { e.stopPropagation(); prevImage(); }}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer z-10"
                       >
                         <ChevronLeft className="w-5 h-5" />
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); nextImage(); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer z-10"
                       >
                         <ChevronRight className="w-5 h-5" />
                       </button>
