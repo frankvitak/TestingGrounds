@@ -21,6 +21,7 @@ import { RequestOTDModal } from "@/components/otd/request-otd-modal";
 import { MockStripeModal } from "@/components/otd/mock-stripe-modal";
 import { useOTDCTAState } from "@/lib/hooks/use-otd-cta-state";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
+import { SimilarDealerCars } from "@/components/vdp/SimilarDealerCars";
 import type { VehicleListing } from "@/types/listing";
 
 // ─── Mock market data derived from vehicle price ────────────────────
@@ -135,15 +136,12 @@ export function VDPClient({ vehicle }: VDPClientProps) {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* 3-Column Grid: Left=Title+Overview, Right=Pricing+Image+Insights */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* ─── Left Column: Title + Dealer + Vehicle Overview ── */}
-          <div className="lg:col-span-1">
-            {/* Vehicle Title + Dealer Info */}
-            <h1 className="text-3xl font-bold tracking-tight mb-2">
-              {vehicle.year} {vehicle.make}
-              <br />
-              {vehicle.model} {vehicle.trim}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-6">
+
+          {/* ─── Row 1 Left: Title + Dealer Info + Transparency ─── */}
+          <div className="lg:col-span-1 flex flex-col justify-end">
+            <h1 className="text-3xl font-bold tracking-tight mb-2 whitespace-nowrap">
+              {vehicle.year} {vehicle.make} {vehicle.model} {vehicle.trim}
             </h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground mb-1">
               <span className="font-medium text-foreground">{vehicle.dealer_name}</span>
@@ -157,8 +155,7 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                 <span>{vehicle.distance} mi away</span>
               )}
             </div>
-            {/* Transparency Rating + Dealer Link + Phone */}
-            <div className="flex items-center gap-4 mb-6">
+            <div className="flex items-center gap-4">
               <TransparencyBadge score={82} grade="B" />
               <div className="flex flex-col gap-0.5">
                 <a
@@ -177,28 +174,11 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                 </a>
               </div>
             </div>
-            <div className="rounded-xl border bg-card p-6">
-              <h2 className="text-lg font-bold mb-4">Vehicle Overview</h2>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                <SpecRow label="VIN" value={vehicle.vin} />
-                <SpecRow label="Mileage" value={fmtMiles(vehicle.mileage)} />
-                <SpecRow label="Exterior" value={vehicle.exterior_color} />
-                <SpecRow label="Interior" value={vehicle.interior_color} />
-                <SpecRow label="Transmission" value={vehicle.transmission} />
-                <SpecRow label="Drivetrain" value={vehicle.drivetrain} />
-                <SpecRow label="Engine" value={vehicle.engine} />
-                <SpecRow label="Fuel Type" value={vehicle.fuel_type} />
-                <SpecRow label="Body Type" value={vehicle.body_type} />
-                <SpecRow label="Powertrain" value={vehicle.powertrain_type} />
-
-              </div>
-            </div>
           </div>
 
-          {/* ─── Right Column: Pricing + Image + Market Insights ── */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Pricing Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* ─── Row 1 Right: Pricing Row ─── */}
+          <div className="lg:col-span-2 flex items-end">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
               <DataCard label="MSRP" value={fmt(market.msrp)} />
               <DataCard label="Invoice Price" value={fmt(market.invoicePrice)} hasInfo />
               <DataCard label="Seller's Price" value={fmt(market.sellerPrice)} />
@@ -228,43 +208,77 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                 )}
               </div>
             </div>
+          </div>
 
-            {/* Image Carousel */}
-            <div className="rounded-xl border bg-card overflow-hidden">
-              <div
-                className="relative bg-muted cursor-pointer"
-                style={{ height: "400px" }}
-                onClick={() => setLightboxOpen(true)}
-              >
-                <img
-                  src={images[currentImageIndex]}
-                  alt={title}
-                  className="w-full h-full object-contain"
-                />
-                <div className="absolute bottom-3 right-3 bg-black/70 text-white px-3 py-1 rounded-lg text-xs font-medium">
-                  {currentImageIndex + 1} / {images.length}
+          {/* ─── Left: Vehicle Overview + Similar Cars ─── */}
+          <div className="lg:col-span-1">
+            <div className="flex flex-col gap-4">
+              <div className="rounded-xl border bg-card px-4 py-3">
+                <h2 className="text-sm font-bold mb-2">Vehicle Overview</h2>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                  <SpecRow label="VIN" value={vehicle.vin} />
+                  <SpecRow label="Mileage" value={fmtMiles(vehicle.mileage)} />
+                  <SpecRow label="Exterior" value={vehicle.exterior_color} />
+                  <SpecRow label="Interior" value={vehicle.interior_color} />
+                  <SpecRow label="Transmission" value={vehicle.transmission} />
+                  <SpecRow label="Drivetrain" value={vehicle.drivetrain} />
+                  <SpecRow label="Engine" value={vehicle.engine} />
+                  <SpecRow label="Fuel Type" value={vehicle.fuel_type} />
+                  <SpecRow label="Body Type" value={vehicle.body_type} />
+                  <SpecRow label="Powertrain" value={vehicle.powertrain_type} />
                 </div>
-                {images.length > 1 && (
-                  <>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); prevImage(); }}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); nextImage(); }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </>
-                )}
               </div>
 
+              <SimilarDealerCars
+                make={vehicle.make}
+                model={vehicle.model}
+                condition={vehicle.condition || "new"}
+                currentDealerName={vehicle.dealer_name}
+                currentVehicleId={vehicle.id}
+                maxCards={10}
+                compact
+              />
             </div>
+          </div>
 
-            {/* Market Insights */}
+          {/* ─── Right: Image + Market Insights (independent stack) ─── */}
+          <div className="lg:col-span-2">
+            <div className="flex flex-col gap-6">
+              {/* Image Carousel */}
+              <div className="rounded-xl border bg-card overflow-hidden">
+                <div
+                  className="relative bg-muted cursor-pointer"
+                  style={{ height: "400px" }}
+                  onClick={() => setLightboxOpen(true)}
+                >
+                  <img
+                    src={images[currentImageIndex]}
+                    alt={title}
+                    className="w-full h-full object-contain"
+                  />
+                  <div className="absolute bottom-3 right-3 bg-black/70 text-white px-3 py-1 rounded-lg text-xs font-medium">
+                    {currentImageIndex + 1} / {images.length}
+                  </div>
+                  {images.length > 1 && (
+                    <>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); prevImage(); }}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); nextImage(); }}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white p-2 rounded-full shadow-lg transition-colors cursor-pointer"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Market Insights */}
             <div className="rounded-xl border bg-card p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-bold">Market Insights</h2>
@@ -287,7 +301,9 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                 <LockedMarketInsights onUnlock={handleCTAClick} />
               )}
             </div>
+            </div>
           </div>
+
         </div>
       </div>
 
