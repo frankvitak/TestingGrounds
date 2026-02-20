@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Car, MapPin, Shield } from "lucide-react";
 import type { VehicleListing } from "@/types/listing";
+import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US", {
@@ -57,6 +58,7 @@ export function SimilarDealerCars({
 }: SimilarDealerCarsProps) {
   const [picks, setPicks] = useState<DealerPick[]>([]);
   const [loading, setLoading] = useState(true);
+  const reactions = useVehicleReactions((s) => s.reactions);
 
   useEffect(() => {
     const params = new URLSearchParams({
@@ -126,7 +128,10 @@ export function SimilarDealerCars({
     );
   }
 
-  if (picks.length === 0) return null;
+  // Hide vehicles the user has already reacted to
+  const filteredPicks = picks.filter((p) => !reactions[p.vehicle.id]);
+
+  if (filteredPicks.length === 0) return null;
 
   return (
     <div>
@@ -134,7 +139,7 @@ export function SimilarDealerCars({
         <h2 className="text-lg font-bold">Similar Cars at Other Dealers</h2>
       </div>
       <div className={gridClass}>
-        {picks.map(({ vehicle, transparencyScore, transparencyGrade }) => (
+        {filteredPicks.map(({ vehicle, transparencyScore, transparencyGrade }) => (
           <SimilarCard
             key={vehicle.id}
             vehicle={vehicle}

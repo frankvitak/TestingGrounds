@@ -31,6 +31,8 @@ import { TransmissionFilter } from "./filters/transmission-filter";
 import { EngineFilter } from "./filters/engine-filter";
 import { PowertrainFilter } from "./filters/powertrain-filter";
 import { ZipRadiusFilter } from "./filters/zip-radius-filter";
+import { ReactionFilter, type ReactionFilterValue } from "./filters/reaction-filter";
+import { useFeatureFlags } from "@/lib/stores/feature-flags";
 
 // ── Types ──────────────────────────────────────────────────
 interface FilterSidebarProps {
@@ -84,6 +86,10 @@ interface FilterSidebarProps {
   onZipChange: (zip: string | null) => void;
   onRadiusChange: (radius: number | null) => void;
   onClearAll: () => void;
+
+  // Reaction filter (client-side)
+  reactionFilter: Set<ReactionFilterValue>;
+  onReactionFilterChange: (selected: Set<ReactionFilterValue>) => void;
 
   // Helpers
   hasActiveFilters: boolean;
@@ -175,12 +181,26 @@ function FilterContent({
   onRadiusChange,
   onClearAll,
   hasActiveFilters,
+  reactionFilter,
+  onReactionFilterChange,
 }: Omit<FilterSidebarProps, "isOpen" | "onOpenChange" | "activeFilterCount">) {
   const showMileage = condition !== "new";
   const showTrim = make && make.length > 0;
+  const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
 
   return (
     <div className="flex flex-col gap-1">
+      {/* Reaction filter (client-side, feature-flagged) */}
+      {enableLikeDislike && (
+        <>
+          <ReactionFilter
+            selected={reactionFilter}
+            onChange={onReactionFilterChange}
+          />
+          <Separator />
+        </>
+      )}
+
       {/* Group 1: Vehicle (always open) */}
       <FilterGroup label="Vehicle" defaultOpen={true}>
         <ConditionToggle value={condition} onChange={onConditionChange} />

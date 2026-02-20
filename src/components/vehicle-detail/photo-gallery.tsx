@@ -3,15 +3,19 @@
 import { useState, useCallback } from "react";
 import { Car, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFeatureFlags } from "@/lib/stores/feature-flags";
+import { ReactionButtons } from "@/components/search/reaction-buttons";
 
 interface PhotoGalleryProps {
   photos: string[];
   alt: string;
+  vehicleId: string;
 }
 
-export function PhotoGallery({ photos, alt }: PhotoGalleryProps) {
+export function PhotoGallery({ photos, alt, vehicleId }: PhotoGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [heroFailed, setHeroFailed] = useState(false);
+  const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
 
   const hasPhotos = photos.length > 0;
   const total = photos.length;
@@ -44,6 +48,7 @@ export function PhotoGallery({ photos, alt }: PhotoGalleryProps) {
     <div>
       {/* Hero image */}
       <div className="relative overflow-hidden rounded-2xl bg-muted">
+        {enableLikeDislike && <ReactionButtons vehicleId={vehicleId} position="top-left" />}
         <div className="aspect-[16/9]">
           {heroFailed ? (
             <div className="flex h-full w-full items-center justify-center">

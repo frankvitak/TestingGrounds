@@ -65,7 +65,7 @@ export function VehicleDetailContent({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
         {/* Photo gallery — 3/5 width on desktop */}
         <div className="lg:col-span-3">
-          <PhotoGallery photos={vehicle.photos} alt={title} />
+          <PhotoGallery photos={vehicle.photos} alt={title} vehicleId={vehicle.id} />
         </div>
 
         {/* Details — 2/5 width on desktop */}

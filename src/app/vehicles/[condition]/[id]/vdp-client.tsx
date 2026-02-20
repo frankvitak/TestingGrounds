@@ -22,6 +22,7 @@ import { MockStripeModal } from "@/components/otd/mock-stripe-modal";
 import { useOTDCTAState } from "@/lib/hooks/use-otd-cta-state";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
 import { SimilarDealerCars } from "@/components/vdp/SimilarDealerCars";
+import { ReactionButtons } from "@/components/search/reaction-buttons";
 import type { VehicleListing } from "@/types/listing";
 
 // ─── Mock market data derived from vehicle price ────────────────────
@@ -102,6 +103,7 @@ export function VDPClient({ vehicle }: VDPClientProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const isPro = useFeatureFlags((s) => s.showProData);
+  const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
   const market = getMarketData(vehicle);
 
   const {
@@ -309,6 +311,8 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                       className="w-full h-full object-contain"
                     />
                   </div>
+
+                  {enableLikeDislike && <ReactionButtons vehicleId={vehicle.id} position="top-left" />}
 
                   <div className="absolute bottom-3 right-3 bg-black/70 text-white px-3 py-1 rounded-lg text-xs font-medium z-10">
                     {currentImageIndex + 1} / {images.length}

@@ -1,9 +1,12 @@
 "use client";
 
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import { useSearch } from "@/lib/hooks/use-search";
 import { useFacets } from "@/lib/hooks/use-facets";
 import { useUIStore } from "@/lib/stores/ui-store";
+import { useFeatureFlags } from "@/lib/stores/feature-flags";
+import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
+import type { ReactionFilterValue } from "@/components/search/filters/reaction-filter";
 import { ActiveFilters } from "@/components/search/active-filters";
 import { FilterSidebar } from "@/components/search/filter-sidebar";
 import { Pagination } from "@/components/search/pagination";
@@ -166,10 +169,27 @@ function SearchPageContent() {
     [filters.powertrain_type, setPowertrainType]
   );
 
+  // Reaction filter state
+  const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
+  const { reactions } = useVehicleReactions();
+  const [reactionFilter, setReactionFilter] = useState<Set<ReactionFilterValue>>(
+    () => new Set(["liked", "disliked", "new"] as const)
+  );
+
   const found = data?.found ?? 0;
-  const hits = data?.hits ?? [];
+  const rawHits = data?.hits ?? [];
   const totalPages = data?.total_pages ?? 0;
   const currentPage = data?.page ?? filters.page;
+
+  // Client-side reaction filtering
+  const hits = useMemo(() => {
+    if (!enableLikeDislike || reactionFilter.size === 3) return rawHits;
+    return rawHits.filter((v) => {
+      const reaction = reactions[v.id];
+      if (!reaction) return reactionFilter.has("new");
+      return reactionFilter.has(reaction);
+    });
+  }, [rawHits, enableLikeDislike, reactionFilter, reactions]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -229,6 +249,8 @@ function SearchPageContent() {
           onClearAll={clearFilters}
           hasActiveFilters={hasActiveFilters}
           activeFilterCount={activeFilterCount}
+          reactionFilter={reactionFilter}
+          onReactionFilterChange={setReactionFilter}
           isOpen={isMobileFilterOpen}
           onOpenChange={(open) => open ? openMobileFilter() : closeMobileFilter()}
         />

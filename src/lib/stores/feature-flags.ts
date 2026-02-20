@@ -12,6 +12,8 @@ export interface FeatureFlags {
   showStripeCTAs: boolean;
   /** Hide listings under $10k for new vehicles */
   hideUnderpriced: boolean;
+  /** Enable like/dislike reactions on vehicle cards */
+  enableLikeDislike: boolean;
 }
 
 interface FeatureFlagState extends FeatureFlags {
@@ -25,6 +27,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
   enableSaveSearch: false,
   showStripeCTAs: false,
   hideUnderpriced: false,
+  enableLikeDislike: false,
 };
 
 export const useFeatureFlags = create<FeatureFlagState>()(

@@ -8,6 +8,8 @@ import { OTDCTAButton } from "@/components/otd-cta-button";
 import { cn } from "@/lib/utils";
 import type { VehicleListing, InventoryType } from "@/types/listing";
 import { Car, MapPin, Shield } from "lucide-react";
+import { useFeatureFlags } from "@/lib/stores/feature-flags";
+import { ReactionButtons } from "./reaction-buttons";
 
 function formatPrice(price: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -127,6 +129,7 @@ function CompactTransparencyBadge({ score, grade }: { score: number; grade: stri
 
 export function VehicleCard({ vehicle, condition, className }: VehicleCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
 
   const title = [vehicle.year, vehicle.make, vehicle.model, vehicle.trim]
     .filter(Boolean)
@@ -141,30 +144,33 @@ export function VehicleCard({ vehicle, condition, className }: VehicleCardProps)
         className
       )}
     >
-      {/* Image - clickable link */}
-      <Link
-        href={`/vehicles/${condition}/${vehicle.id}`}
-        className="relative aspect-[16/9] overflow-hidden rounded-t-2xl bg-muted"
-      >
-        {showFallback ? (
-          <div className="flex h-full w-full items-center justify-center bg-muted">
-            <Car className="size-12 text-muted-foreground/40" />
-          </div>
-        ) : (
-          <img
-            src={vehicle.photo_url}
-            alt={title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-          />
-        )}
-        {vehicle.is_certified && (
-          <Badge className="absolute top-2 left-2" variant="secondary">
-            Certified
-          </Badge>
-        )}
-      </Link>
+      {/* Image area */}
+      <div className="relative aspect-[16/9] overflow-hidden rounded-t-2xl bg-muted">
+        <Link
+          href={`/vehicles/${condition}/${vehicle.id}`}
+          className="block h-full w-full"
+        >
+          {showFallback ? (
+            <div className="flex h-full w-full items-center justify-center bg-muted">
+              <Car className="size-12 text-muted-foreground/40" />
+            </div>
+          ) : (
+            <img
+              src={vehicle.photo_url}
+              alt={title}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+            />
+          )}
+          {vehicle.is_certified && (
+            <Badge className="absolute top-2 left-2" variant="secondary">
+              Certified
+            </Badge>
+          )}
+        </Link>
+        {enableLikeDislike && <ReactionButtons vehicleId={vehicle.id} />}
+      </div>
 
       {/* Content */}
       <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">

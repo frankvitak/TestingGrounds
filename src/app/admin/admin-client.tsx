@@ -33,6 +33,10 @@ const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: stri
     label: "Hide Underpriced",
     description: "Hide obviously wrong listings (new vehicles under $10k)",
   },
+  enableLikeDislike: {
+    label: "Like / Dislike",
+    description: "Enable thumbs up/down reactions on vehicle cards with filtering",
+  },
 };
 
 interface AdminClientProps {
