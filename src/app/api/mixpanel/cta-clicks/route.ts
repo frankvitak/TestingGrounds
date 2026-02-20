@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
   const secret = process.env.MIXPANEL_API_SECRET;
-  if (!secret) {
-    return NextResponse.json({ error: "MIXPANEL_API_SECRET not configured" }, { status: 500 });
+  const username = process.env.MIXPANEL_SERVICE_ACCOUNT;
+  if (!secret || !username) {
+    return NextResponse.json({ error: "MIXPANEL_SERVICE_ACCOUNT or MIXPANEL_API_SECRET not configured" }, { status: 500 });
   }
 
   const params = req.nextUrl.searchParams;
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
   }
 
   const url = new URL("https://mixpanel.com/api/2.0/segmentation");
+  url.searchParams.set("project_id", process.env.MIXPANEL_PROJECT_ID || "");
   url.searchParams.set("event", "CTA Clicked");
   url.searchParams.set("from_date", from);
   url.searchParams.set("to_date", to);
@@ -25,7 +27,7 @@ export async function GET(req: NextRequest) {
     url.searchParams.set("where", where);
   }
 
-  const auth = Buffer.from(`${secret}:`).toString("base64");
+  const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Basic ${auth}` },

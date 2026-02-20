@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Plus, Trash2, BarChart3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -224,6 +224,11 @@ function ClickChart() {
       });
   }, [dateRange.from, dateRange.to, location]);
 
+  // Fetch on mount and when filters change
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
   // Transform Mixpanel data into chart series
   const chartData = useMemo(() => {
     if (!data?.data) return { dates: [] as string[], series: [] as { id: string; label: string; color: string; values: number[] }[] };
@@ -345,22 +350,6 @@ function ClickChart() {
             </button>
           ))}
         </div>
-      </div>
-
-      {/* Load button */}
-      <div className="mb-4">
-        <Button size="sm" onClick={fetchData} disabled={loading}>
-          {loading ? (
-            <>
-              <Loader2 className="size-4 mr-1 animate-spin" />
-              Loading...
-            </>
-          ) : data ? (
-            "Refresh Data"
-          ) : (
-            "Load Data"
-          )}
-        </Button>
       </div>
 
       {/* Loading / Error / Chart */}
