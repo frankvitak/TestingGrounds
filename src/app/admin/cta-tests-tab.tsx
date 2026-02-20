@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Plus, Trash2, BarChart3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -193,11 +193,8 @@ function ClickChart() {
     return { from: daysAgo(days), to: todayStr() };
   }, [rangePreset, customFrom, customTo]);
 
-  // Fetch from Mixpanel API route (debounced to avoid 429s)
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const timeout = setTimeout(() => {
+  // Fetch from Mixpanel API route (manual trigger)
+  const fetchData = useCallback(() => {
     setLoading(true);
     setError(null);
 
@@ -208,12 +205,11 @@ function ClickChart() {
     });
 
     if (location !== "all") {
-      // Filter by Location property
       const locValue = location === "listing" ? "Listing" : "VDP";
       params.set("where", `properties["Location"] == "${locValue}"`);
     }
 
-    fetch(`/api/mixpanel/cta-clicks?${params}`, { signal: controller.signal })
+    fetch(`/api/mixpanel/cta-clicks?${params}`)
       .then((res) => {
         if (!res.ok) throw new Error(`API error ${res.status}`);
         return res.json();
@@ -223,17 +219,9 @@ function ClickChart() {
         setLoading(false);
       })
       .catch((err) => {
-        if (err.name === "AbortError") return;
         setError(err.message);
         setLoading(false);
       });
-
-    }, 500);
-
-    return () => {
-      clearTimeout(timeout);
-      controller.abort();
-    };
   }, [dateRange.from, dateRange.to, location]);
 
   // Transform Mixpanel data into chart series
@@ -357,6 +345,22 @@ function ClickChart() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Load button */}
+      <div className="mb-4">
+        <Button size="sm" onClick={fetchData} disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 className="size-4 mr-1 animate-spin" />
+              Loading...
+            </>
+          ) : data ? (
+            "Refresh Data"
+          ) : (
+            "Load Data"
+          )}
+        </Button>
       </div>
 
       {/* Loading / Error / Chart */}
