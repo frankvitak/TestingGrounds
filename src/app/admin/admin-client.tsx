@@ -49,45 +49,50 @@ export function AdminClient({ email }: AdminClientProps) {
   const [activeTab, setActiveTab] = useState<Tab>("admin");
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12">
-      <div className="mb-6 flex items-center gap-3">
-        <Shield className="size-6 text-primary" />
-        <h1 className="text-2xl font-semibold">Admin Panel</h1>
+    <div className="flex flex-col h-dvh overflow-hidden">
+      {/* Fixed header + tabs */}
+      <header className="shrink-0 border-b bg-background">
+        <div className="flex items-center gap-3 px-6 pt-4 pb-2">
+          <Shield className="size-5 text-primary" />
+          <h1 className="text-lg font-semibold">Admin Panel</h1>
+          <span className="ml-auto text-xs text-muted-foreground">{email}</span>
+        </div>
+        <div className="flex gap-1 px-6 pb-2">
+          <button
+            onClick={() => setActiveTab("admin")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === "admin"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Wrench className="size-3.5" />
+            Settings
+          </button>
+          <button
+            onClick={() => setActiveTab("cta-tests")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === "cta-tests"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <FlaskConical className="size-3.5" />
+            CTA Tests
+          </button>
+        </div>
+      </header>
+
+      {/* Scrollable content area */}
+      <div className="flex-1 overflow-y-auto">
+        {activeTab === "admin" ? (
+          <div className="mx-auto max-w-2xl px-6 py-8">
+            <AdminPanelContent email={email} />
+          </div>
+        ) : (
+          <CTATestsTab />
+        )}
       </div>
-
-      <p className="mb-6 text-sm text-muted-foreground">Signed in as {email}</p>
-
-      {/* Tabs */}
-      <div className="flex gap-1 rounded-lg bg-muted p-1 mb-8">
-        <button
-          onClick={() => setActiveTab("admin")}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-            activeTab === "admin"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <Wrench className="size-4" />
-          Admin Panel
-        </button>
-        <button
-          onClick={() => setActiveTab("cta-tests")}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-            activeTab === "cta-tests"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <FlaskConical className="size-4" />
-          CTA Tests
-        </button>
-      </div>
-
-      {activeTab === "admin" ? (
-        <AdminPanelContent email={email} />
-      ) : (
-        <CTATestsTab />
-      )}
     </div>
   );
 }
