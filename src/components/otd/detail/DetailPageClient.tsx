@@ -1,21 +1,18 @@
 /**
  * DetailPageClient — Client-side orchestrator for the negotiation detail page.
  *
- * Manages offer acceptance state (persisted to localStorage), controls the
- * AcceptOfferFlow modal, and arranges all detail components in a 70/30 layout:
- *   Left column (internally scrollable): OTD section (sticky), Image+Specs card,
- *                                         DailyRecap, PriceJourneyTimeline
- *   Right column:                         VINChat (full height)
+ * Manages offer acceptance state (persisted to Vercel KV via useOfferState hook),
+ * controls the AcceptOfferFlow modal, and arranges all detail components in a 70/30 layout.
  */
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { ChatMessage } from "@/lib/otd/db";
 import {
   NegotiationDetail,
-  AcceptedOfferState,
   ContactFormData,
 } from "@/lib/otd/detail-db";
+import { useOfferState } from "@/lib/hooks/use-offer-state";
 import VehicleHero from "./VehicleHero";
 import VehicleInfoCard from "./VehicleInfoCard";
 import PriceJourneyTimeline from "./PriceJourneyTimeline";
@@ -31,47 +28,14 @@ interface DetailPageClientProps {
   chatMessages: ChatMessage[];
 }
 
-/** localStorage key is scoped per negotiation so each offer has independent state */
-function storageKey(negotiationId: string) {
-  return `offer-state-${negotiationId}`;
-}
-
-function loadOfferState(negotiationId: string): AcceptedOfferState {
-  if (typeof window === "undefined") {
-    return { negotiationId, state: "not_reviewed", contactInfoSubmitted: false };
-  }
-  try {
-    const stored = localStorage.getItem(storageKey(negotiationId));
-    if (stored) return JSON.parse(stored) as AcceptedOfferState;
-  } catch {
-    // Ignore malformed data
-  }
-  return { negotiationId, state: "not_reviewed", contactInfoSubmitted: false };
-}
-
 export default function DetailPageClient({
   detail,
   chatMessages,
 }: DetailPageClientProps) {
-  const [offerState, setOfferState] = useState<AcceptedOfferState>(() =>
-    loadOfferState(detail.negotiationId)
-  );
+  const { offerState, setOfferState } = useOfferState(detail.negotiationId);
   const [modalOpen, setModalOpen] = useState(false);
   /** When true, the modal skips the celebration and goes straight to the form */
   const [skipCelebration, setSkipCelebration] = useState(false);
-
-  // Persist state changes to localStorage
-  useEffect(() => {
-    localStorage.setItem(
-      storageKey(detail.negotiationId),
-      JSON.stringify(offerState)
-    );
-  }, [offerState, detail.negotiationId]);
-
-  // Reload from storage on mount (handles SSR hydration mismatch)
-  useEffect(() => {
-    setOfferState(loadOfferState(detail.negotiationId));
-  }, [detail.negotiationId]);
 
   const vehicleTitle = `${detail.vehicleYear} ${detail.vehicleMake} ${detail.vehicleModel} ${detail.vehicleTrim}`;
 
@@ -92,11 +56,11 @@ export default function DetailPageClient({
       acceptedAt: prev.acceptedAt ?? new Date().toISOString(),
     }));
     setModalOpen(true);
-  }, [offerState]);
+  }, [offerState, setOfferState]);
 
   const handleDecline = useCallback(() => {
     setOfferState((prev) => ({ ...prev, state: "declined" }));
-  }, []);
+  }, [setOfferState]);
 
   const handleContactComplete = useCallback(
     (contactInfo: ContactFormData) => {
@@ -106,7 +70,7 @@ export default function DetailPageClient({
         contactInfo,
       }));
     },
-    []
+    [setOfferState]
   );
 
   // Check if this negotiation has an OTD offer to display

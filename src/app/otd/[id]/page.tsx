@@ -22,6 +22,7 @@ import {
   getDetailChatMessages,
 } from "@/lib/otd/detail-db";
 import { useOTDStore } from "@/lib/stores/otd-store";
+import { useNegotiationsQuery } from "@/lib/hooks/use-negotiations";
 import { getVehicleByVin } from "@/lib/search/mock-listings";
 import {
   buildDetailFromDbNeg,
@@ -39,6 +40,7 @@ export default function OTDDetailPage({
   const { user, isLoaded } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isLoading: negotiationsLoading } = useNegotiationsQuery();
   const { negotiations } = useOTDStore();
   const [hydrated, setHydrated] = useState(false);
 

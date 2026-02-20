@@ -1,7 +1,10 @@
 "use client";
 
 import { ThumbsUp, ThumbsDown } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
 import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
+import { useVehicleReactionsQuery } from "@/lib/hooks/use-vehicle-reactions";
+import { useAuthModal } from "@/lib/hooks/use-auth-modal";
 import { cn } from "@/lib/utils";
 
 interface ReactionButtonsProps {
@@ -10,8 +13,19 @@ interface ReactionButtonsProps {
 }
 
 export function ReactionButtons({ vehicleId, position = "top-right" }: ReactionButtonsProps) {
+  useVehicleReactionsQuery();
+  const { isSignedIn } = useUser();
+  const { openSignIn } = useAuthModal();
   const { reactions, setReaction, removeReaction } = useVehicleReactions();
   const current = reactions[vehicleId];
+
+  const handleReaction = (reaction: "liked" | "disliked") => {
+    if (!isSignedIn) {
+      openSignIn();
+      return;
+    }
+    current === reaction ? removeReaction(vehicleId) : setReaction(vehicleId, reaction);
+  };
 
   return (
     <div
@@ -24,7 +38,7 @@ export function ReactionButtons({ vehicleId, position = "top-right" }: ReactionB
       <button
         onClick={(e) => {
           e.stopPropagation();
-          current === "liked" ? removeReaction(vehicleId) : setReaction(vehicleId, "liked");
+          handleReaction("liked");
         }}
         className={cn(
           "flex size-8 items-center justify-center rounded-full backdrop-blur-sm transition-colors",
@@ -38,7 +52,7 @@ export function ReactionButtons({ vehicleId, position = "top-right" }: ReactionB
       <button
         onClick={(e) => {
           e.stopPropagation();
-          current === "disliked" ? removeReaction(vehicleId) : setReaction(vehicleId, "disliked");
+          handleReaction("disliked");
         }}
         className={cn(
           "flex size-8 items-center justify-center rounded-full backdrop-blur-sm transition-colors",

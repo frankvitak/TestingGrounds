@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 
 export interface CTAVariant {
   id: string;
@@ -8,35 +7,34 @@ export interface CTAVariant {
   createdAt: string;
 }
 
-interface CTATestState {
-  // --- Listing CTA variants ---
+interface CTAVariantData {
   listingVariants: CTAVariant[];
   activeListingId: string;
-
-  // --- VDP Market Insights CTA variants ---
   vdpVariants: CTAVariant[];
   activeVdpId: string;
-
-  // --- VDP OTD Cell CTA variants ---
   vdpOtdCellVariants: CTAVariant[];
   activeVdpOtdCellId: string;
+}
 
+interface CTATestState extends CTAVariantData {
   // --- Actions ---
-  addListingVariant: (label: string) => string;
-  removeListingVariant: (id: string) => void;
-  setActiveListingId: (id: string) => void;
+  addListingVariant: (label: string) => Promise<string>;
+  removeListingVariant: (id: string) => Promise<void>;
+  setActiveListingId: (id: string) => Promise<void>;
 
-  addVdpVariant: (label: string) => string;
-  removeVdpVariant: (id: string) => void;
-  setActiveVdpId: (id: string) => void;
+  addVdpVariant: (label: string) => Promise<string>;
+  removeVdpVariant: (id: string) => Promise<void>;
+  setActiveVdpId: (id: string) => Promise<void>;
 
-  addVdpOtdCellVariant: (label: string) => string;
-  removeVdpOtdCellVariant: (id: string) => void;
-  setActiveVdpOtdCellId: (id: string) => void;
+  addVdpOtdCellVariant: (label: string) => Promise<string>;
+  removeVdpOtdCellVariant: (id: string) => Promise<void>;
+  setActiveVdpOtdCellId: (id: string) => Promise<void>;
 
   getActiveListingLabel: () => string;
   getActiveVdpLabel: () => string;
   getActiveVdpOtdCellLabel: () => string;
+
+  hydrate: (data: CTAVariantData) => void;
 }
 
 const DEFAULT_LISTING: CTAVariant[] = [
@@ -51,97 +49,110 @@ const DEFAULT_VDP_OTD_CELL: CTAVariant[] = [
   { id: "vdp-otd-cell-default", label: "GET OTD", createdAt: "2026-01-01" },
 ];
 
-export const useCTATests = create<CTATestState>()(
-  persist(
-    (set, get) => ({
-      listingVariants: DEFAULT_LISTING,
-      activeListingId: "listing-default",
-      vdpVariants: DEFAULT_VDP,
-      activeVdpId: "vdp-default",
-      vdpOtdCellVariants: DEFAULT_VDP_OTD_CELL,
-      activeVdpOtdCellId: "vdp-otd-cell-default",
+/** Post the full state to the server and return the saved data */
+async function saveToServer(data: CTAVariantData): Promise<CTAVariantData> {
+  const res = await fetch("/api/cta-variants", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error("Failed to save CTA variants");
+  return res.json();
+}
 
-      addListingVariant: (label) => {
-        const id = `listing-${Date.now()}`;
-        set((s) => ({
-          listingVariants: [
-            ...s.listingVariants,
-            { id, label, createdAt: new Date().toISOString().slice(0, 10) },
-          ],
-        }));
-        return id;
-      },
+function getVariantData(state: CTATestState): CTAVariantData {
+  return {
+    listingVariants: state.listingVariants,
+    activeListingId: state.activeListingId,
+    vdpVariants: state.vdpVariants,
+    activeVdpId: state.activeVdpId,
+    vdpOtdCellVariants: state.vdpOtdCellVariants,
+    activeVdpOtdCellId: state.activeVdpOtdCellId,
+  };
+}
 
-      removeListingVariant: (id) => {
-        const s = get();
-        if (s.listingVariants.length <= 1) return;
-        if (s.activeListingId === id) return; // can't remove active
-        set((s) => ({
-          listingVariants: s.listingVariants.filter((v) => v.id !== id),
-        }));
-      },
+export const useCTATests = create<CTATestState>()((set, get) => ({
+  listingVariants: DEFAULT_LISTING,
+  activeListingId: "listing-default",
+  vdpVariants: DEFAULT_VDP,
+  activeVdpId: "vdp-default",
+  vdpOtdCellVariants: DEFAULT_VDP_OTD_CELL,
+  activeVdpOtdCellId: "vdp-otd-cell-default",
 
-      setActiveListingId: (id) => set({ activeListingId: id }),
+  hydrate: (data) => set(data),
 
-      addVdpVariant: (label) => {
-        const id = `vdp-${Date.now()}`;
-        set((s) => ({
-          vdpVariants: [
-            ...s.vdpVariants,
-            { id, label, createdAt: new Date().toISOString().slice(0, 10) },
-          ],
-        }));
-        return id;
-      },
+  addListingVariant: async (label) => {
+    const id = `listing-${Date.now()}`;
+    const variant = { id, label, createdAt: new Date().toISOString().slice(0, 10) };
+    set((s) => ({ listingVariants: [...s.listingVariants, variant] }));
+    await saveToServer(getVariantData(get()));
+    return id;
+  },
 
-      removeVdpVariant: (id) => {
-        const s = get();
-        if (s.vdpVariants.length <= 1) return;
-        if (s.activeVdpId === id) return;
-        set((s) => ({
-          vdpVariants: s.vdpVariants.filter((v) => v.id !== id),
-        }));
-      },
+  removeListingVariant: async (id) => {
+    const s = get();
+    if (s.listingVariants.length <= 1 || s.activeListingId === id) return;
+    set((s) => ({ listingVariants: s.listingVariants.filter((v) => v.id !== id) }));
+    await saveToServer(getVariantData(get()));
+  },
 
-      setActiveVdpId: (id) => set({ activeVdpId: id }),
+  setActiveListingId: async (id) => {
+    set({ activeListingId: id });
+    await saveToServer(getVariantData(get()));
+  },
 
-      addVdpOtdCellVariant: (label) => {
-        const id = `vdp-otd-cell-${Date.now()}`;
-        set((s) => ({
-          vdpOtdCellVariants: [
-            ...s.vdpOtdCellVariants,
-            { id, label, createdAt: new Date().toISOString().slice(0, 10) },
-          ],
-        }));
-        return id;
-      },
+  addVdpVariant: async (label) => {
+    const id = `vdp-${Date.now()}`;
+    const variant = { id, label, createdAt: new Date().toISOString().slice(0, 10) };
+    set((s) => ({ vdpVariants: [...s.vdpVariants, variant] }));
+    await saveToServer(getVariantData(get()));
+    return id;
+  },
 
-      removeVdpOtdCellVariant: (id) => {
-        const s = get();
-        if (s.vdpOtdCellVariants.length <= 1) return;
-        if (s.activeVdpOtdCellId === id) return;
-        set((s) => ({
-          vdpOtdCellVariants: s.vdpOtdCellVariants.filter((v) => v.id !== id),
-        }));
-      },
+  removeVdpVariant: async (id) => {
+    const s = get();
+    if (s.vdpVariants.length <= 1 || s.activeVdpId === id) return;
+    set((s) => ({ vdpVariants: s.vdpVariants.filter((v) => v.id !== id) }));
+    await saveToServer(getVariantData(get()));
+  },
 
-      setActiveVdpOtdCellId: (id) => set({ activeVdpOtdCellId: id }),
+  setActiveVdpId: async (id) => {
+    set({ activeVdpId: id });
+    await saveToServer(getVariantData(get()));
+  },
 
-      getActiveListingLabel: () => {
-        const s = get();
-        return s.listingVariants.find((v) => v.id === s.activeListingId)?.label ?? "Get Your Verified OTD";
-      },
+  addVdpOtdCellVariant: async (label) => {
+    const id = `vdp-otd-cell-${Date.now()}`;
+    const variant = { id, label, createdAt: new Date().toISOString().slice(0, 10) };
+    set((s) => ({ vdpOtdCellVariants: [...s.vdpOtdCellVariants, variant] }));
+    await saveToServer(getVariantData(get()));
+    return id;
+  },
 
-      getActiveVdpLabel: () => {
-        const s = get();
-        return s.vdpVariants.find((v) => v.id === s.activeVdpId)?.label ?? "Get Your Verified OTD";
-      },
+  removeVdpOtdCellVariant: async (id) => {
+    const s = get();
+    if (s.vdpOtdCellVariants.length <= 1 || s.activeVdpOtdCellId === id) return;
+    set((s) => ({ vdpOtdCellVariants: s.vdpOtdCellVariants.filter((v) => v.id !== id) }));
+    await saveToServer(getVariantData(get()));
+  },
 
-      getActiveVdpOtdCellLabel: () => {
-        const s = get();
-        return s.vdpOtdCellVariants.find((v) => v.id === s.activeVdpOtdCellId)?.label ?? "GET OTD";
-      },
-    }),
-    { name: "caredge-cta-tests" }
-  )
-);
+  setActiveVdpOtdCellId: async (id) => {
+    set({ activeVdpOtdCellId: id });
+    await saveToServer(getVariantData(get()));
+  },
+
+  getActiveListingLabel: () => {
+    const s = get();
+    return s.listingVariants.find((v) => v.id === s.activeListingId)?.label ?? "Get Your Verified OTD";
+  },
+
+  getActiveVdpLabel: () => {
+    const s = get();
+    return s.vdpVariants.find((v) => v.id === s.activeVdpId)?.label ?? "Get Your Verified OTD";
+  },
+
+  getActiveVdpOtdCellLabel: () => {
+    const s = get();
+    return s.vdpOtdCellVariants.find((v) => v.id === s.activeVdpOtdCellId)?.label ?? "GET OTD";
+  },
+}));

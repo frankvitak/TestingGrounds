@@ -106,16 +106,28 @@ export function VDPClient({ vehicle }: VDPClientProps) {
   const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
   const market = getMarketData(vehicle);
 
+  // OTD cell CTA (pricing row)
   const {
     state: ctaState,
+    ctaLabel: otdCellCtaLabel,
     bestOTD,
     negotiationId,
-    requestModalOpen,
-    stripeModalOpen,
-    setRequestModalOpen,
-    setStripeModalOpen,
-    handleClick: handleCTAClick,
-  } = useOTDCTAState(vehicle, vehicle.vin, "vdp");
+    requestModalOpen: otdCellRequestModalOpen,
+    stripeModalOpen: otdCellStripeModalOpen,
+    setRequestModalOpen: setOtdCellRequestModalOpen,
+    setStripeModalOpen: setOtdCellStripeModalOpen,
+    handleClick: handleOtdCellClick,
+  } = useOTDCTAState(vehicle, vehicle.vin, "vdp", "verified_otd");
+
+  // Market Insights CTA
+  const {
+    ctaLabel: marketCtaLabel,
+    requestModalOpen: marketRequestModalOpen,
+    stripeModalOpen: marketStripeModalOpen,
+    setRequestModalOpen: setMarketRequestModalOpen,
+    setStripeModalOpen: setMarketStripeModalOpen,
+    handleClick: handleMarketClick,
+  } = useOTDCTAState(vehicle, vehicle.vin, "vdp", "market_insights");
 
   const flipTo = useCallback((nextIdx: number, dir: "next" | "prev") => {
     if (isFlipping) return;
@@ -219,10 +231,10 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                   </div>
                 ) : (
                   <button
-                    onClick={handleCTAClick}
+                    onClick={handleOtdCellClick}
                     className="mt-1 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-1.5 px-3 rounded transition-colors cursor-pointer"
                   >
-                    GET OTD
+                    {otdCellCtaLabel}
                   </button>
                 )}
               </div>
@@ -353,10 +365,11 @@ export function VDPClient({ vehicle }: VDPClientProps) {
                   market={market}
                   ctaState={ctaState}
                   bestOTD={bestOTD}
-                  onGetOTD={handleCTAClick}
+                  onGetOTD={handleMarketClick}
+                  ctaLabel={marketCtaLabel}
                 />
               ) : (
-                <LockedMarketInsights onUnlock={handleCTAClick} />
+                <LockedMarketInsights onUnlock={handleMarketClick} ctaLabel={marketCtaLabel} />
               )}
             </div>
             </div>
@@ -409,13 +422,13 @@ export function VDPClient({ vehicle }: VDPClientProps) {
       {vehicle && (
         <>
           <RequestOTDModal
-            isOpen={requestModalOpen}
-            onClose={() => setRequestModalOpen(false)}
+            isOpen={otdCellRequestModalOpen || marketRequestModalOpen}
+            onClose={() => { setOtdCellRequestModalOpen(false); setMarketRequestModalOpen(false); }}
             vehicle={vehicle}
           />
           <MockStripeModal
-            isOpen={stripeModalOpen}
-            onClose={() => setStripeModalOpen(false)}
+            isOpen={otdCellStripeModalOpen || marketStripeModalOpen}
+            onClose={() => { setOtdCellStripeModalOpen(false); setMarketStripeModalOpen(false); }}
             vehicle={vehicle}
           />
         </>
@@ -463,11 +476,13 @@ function ProMarketInsights({
   ctaState,
   bestOTD,
   onGetOTD,
+  ctaLabel,
 }: {
   market: ReturnType<typeof getMarketData>;
   ctaState: string;
   bestOTD: number | undefined;
   onGetOTD: () => void;
+  ctaLabel: string;
 }) {
   return (
     <div className="space-y-4">
@@ -502,7 +517,7 @@ function ProMarketInsights({
       {/* CTA */}
       {ctaState === "pro-none" && (
         <Button onClick={onGetOTD} className="w-full cursor-pointer">
-          Get Verified Out-the-Door Price
+          {ctaLabel}
         </Button>
       )}
       {ctaState === "pro-has-otd" && (
@@ -514,7 +529,7 @@ function ProMarketInsights({
   );
 }
 
-function LockedMarketInsights({ onUnlock }: { onUnlock: () => void }) {
+function LockedMarketInsights({ onUnlock, ctaLabel }: { onUnlock: () => void; ctaLabel: string }) {
   return (
     <div className="relative">
       {/* Blurred preview */}
@@ -559,7 +574,7 @@ function LockedMarketInsights({ onUnlock }: { onUnlock: () => void }) {
           </div>
 
           <Button onClick={onUnlock} className="w-full cursor-pointer">
-            Upgrade to PRO
+            {ctaLabel}
           </Button>
         </div>
       </div>

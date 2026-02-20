@@ -29,9 +29,9 @@ export function MockStripeModal({ isOpen, onClose, vehicle }: MockStripeModalPro
     setFlag("showProData", true);
 
     // Auto-create negotiation, then close modal (stay on current page)
-    setTimeout(() => {
+    setTimeout(async () => {
       if (vehicle) {
-        createNegotiation(vehicle.vin);
+        await createNegotiation(vehicle.vin);
       }
       setStep("payment");
       onClose();

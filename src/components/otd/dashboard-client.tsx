@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useOTDStore } from "@/lib/stores/otd-store";
+import { useNegotiationsQuery } from "@/lib/hooks/use-negotiations";
 
 // Mock vehicle data for lookup
 const MOCK_VEHICLES: Record<string, any> = {
@@ -87,6 +88,7 @@ const MOCK_VEHICLES: Record<string, any> = {
 };
 
 export function DashboardClient() {
+  useNegotiationsQuery();
   const { negotiations } = useOTDStore();
   const [hydrated, setHydrated] = useState(false);
 

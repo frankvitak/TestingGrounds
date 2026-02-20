@@ -40,9 +40,9 @@ export function RequestOTDModal({
     }).format(price);
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     // Create negotiation in store
-    const negId = createNegotiation(vehicle.vin);
+    const negId = await createNegotiation(vehicle.vin);
     setNegotiationId(negId);
     setSubmitted(true);
   };

@@ -4,7 +4,9 @@ import { useState, useMemo, useCallback, useRef } from "react";
 import { Plus, Trash2, BarChart3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCTATests } from "@/lib/stores/cta-tests";
+import { useCTAVariants } from "@/lib/hooks/use-cta-variants";
 
 // ─── Colors for chart lines ──────────────────────────────────────────
 const CHART_COLORS = [
@@ -177,7 +179,10 @@ export function CTATestsTab() {
 // ─── Variant list (CTA management) ──────────────────────────────────
 function VariantList({ type }: { type: "listing" | "vdp" | "vdpOtdCell" }) {
   const store = useCTATests();
+  const queryClient = useQueryClient();
+  const { isLoading: isHydrating } = useCTAVariants();
   const [newLabel, setNewLabel] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const storeMap = {
     listing: {
@@ -205,18 +210,31 @@ function VariantList({ type }: { type: "listing" | "vdp" | "vdpOtdCell" }) {
 
   const { variants, activeId, setActive, add: addVariant, remove: removeVariant } = storeMap;
 
+  const withSave = async (fn: () => Promise<unknown>) => {
+    setSaving(true);
+    try {
+      await fn();
+      queryClient.invalidateQueries({ queryKey: ["cta-variants"] });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAdd = () => {
     const trimmed = newLabel.trim();
     if (!trimmed) return;
-    addVariant(trimmed);
+    withSave(() => addVariant(trimmed));
     setNewLabel("");
   };
 
   return (
     <>
-      <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-        CTA Variants
-      </h4>
+      <div className="flex items-center gap-2 mb-2">
+        <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          CTA Variants
+        </h4>
+        {(saving || isHydrating) && <Loader2 className="size-3 animate-spin text-muted-foreground" />}
+      </div>
       <div className="space-y-1.5">
         {variants.map((v) => (
           <div
@@ -226,7 +244,8 @@ function VariantList({ type }: { type: "listing" | "vdp" | "vdpOtdCell" }) {
             }`}
           >
             <button
-              onClick={() => setActive(v.id)}
+              onClick={() => withSave(() => setActive(v.id))}
+              disabled={saving}
               className={`shrink-0 size-4 rounded-full border-2 transition-colors ${
                 v.id === activeId
                   ? "border-primary bg-primary"
@@ -248,8 +267,8 @@ function VariantList({ type }: { type: "listing" | "vdp" | "vdpOtdCell" }) {
             )}
 
             <button
-              onClick={() => removeVariant(v.id)}
-              disabled={v.id === activeId || variants.length <= 1}
+              onClick={() => withSave(() => removeVariant(v.id))}
+              disabled={saving || v.id === activeId || variants.length <= 1}
               className="text-muted-foreground hover:text-destructive disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               aria-label={`Remove "${v.label}"`}
             >
@@ -267,7 +286,7 @@ function VariantList({ type }: { type: "listing" | "vdp" | "vdpOtdCell" }) {
           placeholder="New CTA text..."
           className="text-sm h-8"
         />
-        <Button size="sm" className="h-8" onClick={handleAdd} disabled={!newLabel.trim()}>
+        <Button size="sm" className="h-8" onClick={handleAdd} disabled={saving || !newLabel.trim()}>
           <Plus className="size-3.5 mr-1" />
           Add
         </Button>
@@ -294,6 +313,7 @@ function LocationChart({
   dateRange: { from: string; to: string };
   type: "listing" | "vdp" | "vdpOtdCell";
 }) {
+  useCTAVariants();
   const store = useCTATests();
   const [data, setData] = useState<MixpanelSegmentationData | null>(null);
   const [loading, setLoading] = useState(false);

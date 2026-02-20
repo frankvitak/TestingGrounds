@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Clock, DollarSign, MapPin } from "lucide-react";
 import { useOTDStore } from "@/lib/stores/otd-store";
+import { useNegotiationsQuery } from "@/lib/hooks/use-negotiations";
 import { Button } from "@/components/ui/button";
 
 // Mock vehicle data
@@ -47,6 +48,7 @@ interface DetailClientProps {
 }
 
 export function DetailClient({ negotiationId }: DetailClientProps) {
+  useNegotiationsQuery();
   const { negotiations } = useOTDStore();
   const [hydrated, setHydrated] = useState(false);
 

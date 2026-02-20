@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Car, MapPin, Shield } from "lucide-react";
 import type { VehicleListing } from "@/types/listing";
 import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
+import { useVehicleReactionsQuery } from "@/lib/hooks/use-vehicle-reactions";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-US", {
@@ -58,6 +59,7 @@ export function SimilarDealerCars({
 }: SimilarDealerCarsProps) {
   const [picks, setPicks] = useState<DealerPick[]>([]);
   const [loading, setLoading] = useState(true);
+  useVehicleReactionsQuery();
   const reactions = useVehicleReactions((s) => s.reactions);
 
   useEffect(() => {

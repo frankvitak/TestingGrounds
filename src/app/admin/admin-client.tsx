@@ -102,8 +102,8 @@ function AdminPanelContent({ email }: { email: string }) {
   const devTools = useDevTools();
   const otdStore = useOTDStore();
 
-  const handleResetTestData = () => {
-    otdStore.seedDemoData();
+  const handleResetTestData = async () => {
+    await otdStore.seedDemoData();
     alert(
       "Demo data seeded! 7 negotiations loaded:\n" +
       "- Camry, Accord, Outback, Mustang, Corvette → Has OTD\n" +

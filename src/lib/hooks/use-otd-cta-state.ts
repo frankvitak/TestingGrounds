@@ -4,9 +4,11 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { useOTDStore } from "@/lib/stores/otd-store";
+import { useNegotiationsQuery } from "@/lib/hooks/use-negotiations";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
 import { useAuthModal } from "@/lib/hooks/use-auth-modal";
 import { useCTATests } from "@/lib/stores/cta-tests";
+import { useCTAVariants } from "@/lib/hooks/use-cta-variants";
 import { trackCTAClick } from "@/lib/mixpanel";
 import type { VehicleListing } from "@/types/listing";
 
@@ -42,11 +44,14 @@ export function useOTDCTAState(
   const pathname = usePathname();
   const { isSignedIn, isLoaded } = useUser();
   const { openSignIn } = useAuthModal();
+  useNegotiationsQuery();
   const { getStatus, getBestOTD, getNegotiation } = useOTDStore();
   const showProData = useFeatureFlags((s) => s.showProData);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [stripeModalOpen, setStripeModalOpen] = useState(false);
 
+  // Ensure CTA variants are hydrated from server
+  useCTAVariants();
   const ctaStore = useCTATests();
 
   // Pick the right variant set based on context + placement

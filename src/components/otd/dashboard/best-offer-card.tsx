@@ -3,6 +3,7 @@
 import { Trophy } from "lucide-react";
 import Link from "next/link";
 import { useOTDStore } from "@/lib/stores/otd-store";
+import { useNegotiationsQuery } from "@/lib/hooks/use-negotiations";
 import { useEffect, useState } from "react";
 
 const MOCK_VEHICLES: Record<string, any> = {
@@ -12,6 +13,7 @@ const MOCK_VEHICLES: Record<string, any> = {
 };
 
 export default function BestOfferCard() {
+  useNegotiationsQuery();
   const { negotiations } = useOTDStore();
   const [hydrated, setHydrated] = useState(false);
 

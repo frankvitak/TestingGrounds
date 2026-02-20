@@ -6,6 +6,7 @@ import { useFacets } from "@/lib/hooks/use-facets";
 import { useUIStore } from "@/lib/stores/ui-store";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
 import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
+import { useVehicleReactionsQuery } from "@/lib/hooks/use-vehicle-reactions";
 import type { ReactionFilterValue } from "@/components/search/filters/reaction-filter";
 import { ActiveFilters } from "@/components/search/active-filters";
 import { FilterSidebar } from "@/components/search/filter-sidebar";
@@ -171,6 +172,7 @@ function SearchPageContent() {
 
   // Reaction filter state
   const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
+  useVehicleReactionsQuery();
   const { reactions } = useVehicleReactions();
   const [reactionFilter, setReactionFilter] = useState<Set<ReactionFilterValue>>(
     () => new Set(["liked", "disliked", "new"] as const)
