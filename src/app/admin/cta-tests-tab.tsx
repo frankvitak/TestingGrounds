@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Plus, Trash2, BarChart3 } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { Plus, Trash2, BarChart3, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   useCTATests,
   type CTAVariant,
-  type CTAClick,
 } from "@/lib/stores/cta-tests";
 
 // ─── Colors for chart lines ──────────────────────────────────────────
@@ -25,8 +24,13 @@ export function CTATestsTab() {
         type="listing"
       />
       <VariantSection
-        title="VDP CTA"
-        description="The CTA shown on the vehicle detail page (non-PRO users)"
+        title="VDP — Verified OTD Cell"
+        description="The CTA button in the pricing row on the vehicle detail page"
+        type="vdpOtdCell"
+      />
+      <VariantSection
+        title="VDP — Market Insights"
+        description="The CTA shown in the Market Insights section on the vehicle detail page (non-PRO users)"
         type="vdp"
       />
       <ClickChart />
@@ -42,16 +46,40 @@ function VariantSection({
 }: {
   title: string;
   description: string;
-  type: "listing" | "vdp";
+  type: "listing" | "vdp" | "vdpOtdCell";
 }) {
   const store = useCTATests();
   const [newLabel, setNewLabel] = useState("");
 
-  const variants = type === "listing" ? store.listingVariants : store.vdpVariants;
-  const activeId = type === "listing" ? store.activeListingId : store.activeVdpId;
-  const setActive = type === "listing" ? store.setActiveListingId : store.setActiveVdpId;
-  const addVariant = type === "listing" ? store.addListingVariant : store.addVdpVariant;
-  const removeVariant = type === "listing" ? store.removeListingVariant : store.removeVdpVariant;
+  const storeMap = {
+    listing: {
+      variants: store.listingVariants,
+      activeId: store.activeListingId,
+      setActive: store.setActiveListingId,
+      add: store.addListingVariant,
+      remove: store.removeListingVariant,
+    },
+    vdp: {
+      variants: store.vdpVariants,
+      activeId: store.activeVdpId,
+      setActive: store.setActiveVdpId,
+      add: store.addVdpVariant,
+      remove: store.removeVdpVariant,
+    },
+    vdpOtdCell: {
+      variants: store.vdpOtdCellVariants,
+      activeId: store.activeVdpOtdCellId,
+      setActive: store.setActiveVdpOtdCellId,
+      add: store.addVdpOtdCellVariant,
+      remove: store.removeVdpOtdCellVariant,
+    },
+  }[type];
+
+  const variants = storeMap.variants;
+  const activeId = storeMap.activeId;
+  const setActive = storeMap.setActive;
+  const addVariant = storeMap.add;
+  const removeVariant = storeMap.remove;
 
   const handleAdd = () => {
     const trimmed = newLabel.trim();
@@ -128,6 +156,7 @@ function VariantSection({
 
 // ─── Preset range helpers ────────────────────────────────────────────
 type RangePreset = "7d" | "14d" | "30d" | "90d" | "custom";
+type LocationFilter = "all" | "listing" | "vdp";
 
 function daysAgo(n: number): string {
   const d = new Date();
@@ -139,27 +168,23 @@ function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-// ─── Click comparison chart ──────────────────────────────────────────
-function ClickChart() {
-  const { clicks, listingVariants, vdpVariants } = useCTATests();
-  const allVariants = useMemo(
-    () => [...listingVariants, ...vdpVariants],
-    [listingVariants, vdpVariants]
-  );
+// ─── Mixpanel response types ─────────────────────────────────────────
+interface MixpanelSegmentationData {
+  data: {
+    series: string[];
+    values: Record<string, Record<string, number>>;
+  };
+}
 
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+// ─── Click comparison chart (Mixpanel-powered) ──────────────────────
+function ClickChart() {
   const [rangePreset, setRangePreset] = useState<RangePreset>("30d");
   const [customFrom, setCustomFrom] = useState(daysAgo(30));
   const [customTo, setCustomTo] = useState(todayStr());
-
-  const toggleSelected = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const [location, setLocation] = useState<LocationFilter>("all");
+  const [data, setData] = useState<MixpanelSegmentationData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Resolve date range
   const dateRange = useMemo(() => {
@@ -168,43 +193,65 @@ function ClickChart() {
     return { from: daysAgo(days), to: todayStr() };
   }, [rangePreset, customFrom, customTo]);
 
-  // Filter clicks by date range, then compute chart data
-  const chartData = useMemo(() => {
-    if (selectedIds.size === 0) return { dates: [] as string[], series: [] as { id: string; label: string; color: string; values: number[] }[] };
+  // Fetch from Mixpanel API route (debounced to avoid 429s)
+  useEffect(() => {
+    const controller = new AbortController();
 
-    const { from, to } = dateRange;
+    const timeout = setTimeout(() => {
+    setLoading(true);
+    setError(null);
 
-    // Group clicks by ctaId -> date -> count (within range)
-    const countMap: Record<string, Record<string, number>> = {};
-    for (const click of clicks) {
-      if (!selectedIds.has(click.ctaId)) continue;
-      if (click.date < from || click.date > to) continue;
-      if (!countMap[click.ctaId]) countMap[click.ctaId] = {};
-      countMap[click.ctaId][click.date] = (countMap[click.ctaId][click.date] || 0) + 1;
-    }
-
-    // Collect all dates and sort
-    const dateSet = new Set<string>();
-    for (const byDate of Object.values(countMap)) {
-      for (const d of Object.keys(byDate)) dateSet.add(d);
-    }
-    const dates = Array.from(dateSet).sort();
-
-    // Build series
-    const variantIndex = allVariants.reduce<Record<string, number>>((acc, v, i) => {
-      acc[v.id] = i;
-      return acc;
-    }, {});
-
-    const series = Array.from(selectedIds).map((id) => {
-      const variant = allVariants.find((v) => v.id === id);
-      const color = CHART_COLORS[(variantIndex[id] ?? 0) % CHART_COLORS.length];
-      const values = dates.map((d) => countMap[id]?.[d] ?? 0);
-      return { id, label: variant?.label ?? id, color, values };
+    const params = new URLSearchParams({
+      from: dateRange.from,
+      to: dateRange.to,
+      on: "Name",
     });
 
+    if (location !== "all") {
+      // Filter by Location property
+      const locValue = location === "listing" ? "Listing" : "VDP";
+      params.set("where", `properties["Location"] == "${locValue}"`);
+    }
+
+    fetch(`/api/mixpanel/cta-clicks?${params}`, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`API error ${res.status}`);
+        return res.json();
+      })
+      .then((json) => {
+        setData(json);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        setError(err.message);
+        setLoading(false);
+      });
+
+    }, 500);
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [dateRange.from, dateRange.to, location]);
+
+  // Transform Mixpanel data into chart series
+  const chartData = useMemo(() => {
+    if (!data?.data) return { dates: [] as string[], series: [] as { id: string; label: string; color: string; values: number[] }[] };
+
+    const dates = [...data.data.series].sort();
+    const entries = Object.entries(data.data.values);
+
+    const series = entries.map(([name, dateValues], i) => ({
+      id: name,
+      label: name,
+      color: CHART_COLORS[i % CHART_COLORS.length],
+      values: dates.map((d) => dateValues[d] ?? 0),
+    }));
+
     return { dates, series };
-  }, [clicks, selectedIds, allVariants, dateRange]);
+  }, [data]);
 
   // Compute daily averages per CTA
   const dailyAverages = useMemo(() => {
@@ -239,6 +286,12 @@ function ClickChart() {
     { value: "custom", label: "Custom" },
   ];
 
+  const LOCATION_OPTIONS: { value: LocationFilter; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "listing", label: "Listing" },
+    { value: "vdp", label: "VDP" },
+  ];
+
   return (
     <section>
       <div className="flex items-center gap-2 mb-3">
@@ -246,7 +299,7 @@ function ClickChart() {
         <h3 className="text-base font-semibold">Click Comparison</h3>
       </div>
       <p className="text-xs text-muted-foreground mb-3">
-        Select CTAs to compare daily click counts. Only non-PRO user clicks are tracked (1 per session).
+        Daily CTA click counts from Mixpanel, segmented by CTA name.
       </p>
 
       {/* Date range selector */}
@@ -286,39 +339,39 @@ function ClickChart() {
         )}
       </div>
 
-      {/* CTA selector chips */}
-      <div className="flex flex-wrap gap-2 mb-4">
-        {allVariants.map((v, i) => {
-          const color = CHART_COLORS[i % CHART_COLORS.length];
-          const isSelected = selectedIds.has(v.id);
-          return (
+      {/* Location filter */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <span className="text-xs font-medium text-muted-foreground">Location:</span>
+        <div className="flex gap-1 rounded-lg bg-muted p-0.5">
+          {LOCATION_OPTIONS.map((opt) => (
             <button
-              key={v.id}
-              onClick={() => toggleSelected(v.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                isSelected
-                  ? "border-current text-foreground"
-                  : "border-muted text-muted-foreground"
+              key={opt.value}
+              onClick={() => setLocation(opt.value)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                location === opt.value
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
-              style={isSelected ? { borderColor: color, color } : undefined}
             >
-              <span
-                className="size-2 rounded-full"
-                style={{ backgroundColor: isSelected ? color : "currentColor", opacity: isSelected ? 1 : 0.3 }}
-              />
-              {v.label}
-              {v.id.startsWith("listing") ? " (Listing)" : " (VDP)"}
+              {opt.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
-      {/* Chart */}
-      {chartData.dates.length === 0 ? (
+      {/* Loading / Error / Chart */}
+      {loading ? (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
+          <Loader2 className="size-4 animate-spin" />
+          Loading Mixpanel data...
+        </div>
+      ) : error ? (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-destructive">
+          Failed to load chart data: {error}
+        </div>
+      ) : chartData.dates.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {selectedIds.size === 0
-            ? "Select one or more CTAs above to view the chart"
-            : "No click data recorded for the selected CTAs in this date range"}
+          No click data found for this date range
         </div>
       ) : (
         <div className="rounded-lg border p-4 overflow-x-auto">

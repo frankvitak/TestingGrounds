@@ -6,7 +6,8 @@ import { useUser } from "@clerk/nextjs";
 import { useOTDStore } from "@/lib/stores/otd-store";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
 import { useAuthModal } from "@/lib/hooks/use-auth-modal";
-import { useCTATests, getSessionId } from "@/lib/stores/cta-tests";
+import { useCTATests } from "@/lib/stores/cta-tests";
+import { trackCTAClick } from "@/lib/mixpanel";
 import type { VehicleListing } from "@/types/listing";
 
 const PENDING_VIN_KEY = "caredge-pending-otd-vin";
@@ -34,7 +35,8 @@ interface OTDCTAStateResult {
 export function useOTDCTAState(
   vehicle: VehicleListing | undefined,
   vin: string | undefined,
-  context: "listing" | "vdp" = "listing"
+  context: "listing" | "vdp" = "listing",
+  placement?: "verified_otd" | "market_insights"
 ): OTDCTAStateResult {
   const router = useRouter();
   const pathname = usePathname();
@@ -46,12 +48,20 @@ export function useOTDCTAState(
   const [stripeModalOpen, setStripeModalOpen] = useState(false);
 
   const ctaStore = useCTATests();
-  const activeCTAId =
-    context === "vdp" ? ctaStore.activeVdpId : ctaStore.activeListingId;
-  const ctaLabel =
-    context === "vdp"
-      ? ctaStore.getActiveVdpLabel()
-      : ctaStore.getActiveListingLabel();
+
+  // Pick the right variant set based on context + placement
+  let activeCTAId: string;
+  let ctaLabel: string;
+  if (context === "vdp" && placement === "verified_otd") {
+    activeCTAId = ctaStore.activeVdpOtdCellId;
+    ctaLabel = ctaStore.getActiveVdpOtdCellLabel();
+  } else if (context === "vdp") {
+    activeCTAId = ctaStore.activeVdpId;
+    ctaLabel = ctaStore.getActiveVdpLabel();
+  } else {
+    activeCTAId = ctaStore.activeListingId;
+    ctaLabel = ctaStore.getActiveListingLabel();
+  }
 
   const vehicleVin = vin || vehicle?.vin;
 
@@ -89,13 +99,10 @@ export function useOTDCTAState(
     state = "pro-none";
   }
 
-  const trackNonProClick = useCallback(() => {
-    if (!showProData) {
-      ctaStore.trackClick(activeCTAId, getSessionId());
-    }
-  }, [showProData, activeCTAId, ctaStore]);
-
   const handleClick = useCallback(() => {
+    // Track every CTA click in Mixpanel
+    trackCTAClick(ctaLabel, context, placement);
+
     const fromQuery = pathname ? `?from=${encodeURIComponent(pathname)}` : "";
     switch (state) {
       case "pro-has-otd":
@@ -108,16 +115,14 @@ export function useOTDCTAState(
         setRequestModalOpen(true);
         break;
       case "non-pro":
-        trackNonProClick();
         setStripeModalOpen(true);
         break;
       case "signed-out":
-        trackNonProClick();
         if (vehicleVin) localStorage.setItem(PENDING_VIN_KEY, vehicleVin);
         openSignIn();
         break;
     }
-  }, [state, negotiation, vehicleVin, router, pathname, trackNonProClick, openSignIn]);
+  }, [state, negotiation, vehicleVin, router, pathname, openSignIn, ctaLabel, context, placement]);
 
   return {
     state,

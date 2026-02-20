@@ -8,27 +8,18 @@ export interface CTAVariant {
   createdAt: string;
 }
 
-/** One click record per session per CTA */
-export interface CTAClick {
-  ctaId: string;
-  /** ISO date string (date only, e.g. "2026-02-13") */
-  date: string;
-  sessionId: string;
-}
-
 interface CTATestState {
   // --- Listing CTA variants ---
   listingVariants: CTAVariant[];
   activeListingId: string;
 
-  // --- VDP CTA variants ---
+  // --- VDP Market Insights CTA variants ---
   vdpVariants: CTAVariant[];
   activeVdpId: string;
 
-  // --- Click tracking ---
-  clicks: CTAClick[];
-  /** Set of `${ctaId}:${sessionId}` to deduplicate */
-  clickedSessions: string[];
+  // --- VDP OTD Cell CTA variants ---
+  vdpOtdCellVariants: CTAVariant[];
+  activeVdpOtdCellId: string;
 
   // --- Actions ---
   addListingVariant: (label: string) => string;
@@ -39,15 +30,14 @@ interface CTATestState {
   removeVdpVariant: (id: string) => void;
   setActiveVdpId: (id: string) => void;
 
-  trackClick: (ctaId: string, sessionId: string) => void;
+  addVdpOtdCellVariant: (label: string) => string;
+  removeVdpOtdCellVariant: (id: string) => void;
+  setActiveVdpOtdCellId: (id: string) => void;
 
   getActiveListingLabel: () => string;
   getActiveVdpLabel: () => string;
+  getActiveVdpOtdCellLabel: () => string;
 }
-
-/** Max click records to keep in localStorage (rolling window) */
-const MAX_CLICKS = 5000;
-const MAX_SESSIONS = 5000;
 
 const DEFAULT_LISTING: CTAVariant[] = [
   { id: "listing-default", label: "Get Your Verified OTD", createdAt: "2026-01-01" },
@@ -57,6 +47,10 @@ const DEFAULT_VDP: CTAVariant[] = [
   { id: "vdp-default", label: "Get Your Verified OTD", createdAt: "2026-01-01" },
 ];
 
+const DEFAULT_VDP_OTD_CELL: CTAVariant[] = [
+  { id: "vdp-otd-cell-default", label: "GET OTD", createdAt: "2026-01-01" },
+];
+
 export const useCTATests = create<CTATestState>()(
   persist(
     (set, get) => ({
@@ -64,8 +58,8 @@ export const useCTATests = create<CTATestState>()(
       activeListingId: "listing-default",
       vdpVariants: DEFAULT_VDP,
       activeVdpId: "vdp-default",
-      clicks: [],
-      clickedSessions: [],
+      vdpOtdCellVariants: DEFAULT_VDP_OTD_CELL,
+      activeVdpOtdCellId: "vdp-otd-cell-default",
 
       addListingVariant: (label) => {
         const id = `listing-${Date.now()}`;
@@ -111,18 +105,27 @@ export const useCTATests = create<CTATestState>()(
 
       setActiveVdpId: (id) => set({ activeVdpId: id }),
 
-      trackClick: (ctaId, sessionId) => {
-        const key = `${ctaId}:${sessionId}`;
-        const s = get();
-        if (s.clickedSessions.includes(key)) return; // already counted
-        const date = new Date().toISOString().slice(0, 10);
-        const newClicks = [...s.clicks, { ctaId, date, sessionId }];
-        const newSessions = [...s.clickedSessions, key];
-        set({
-          clicks: newClicks.length > MAX_CLICKS ? newClicks.slice(-MAX_CLICKS) : newClicks,
-          clickedSessions: newSessions.length > MAX_SESSIONS ? newSessions.slice(-MAX_SESSIONS) : newSessions,
-        });
+      addVdpOtdCellVariant: (label) => {
+        const id = `vdp-otd-cell-${Date.now()}`;
+        set((s) => ({
+          vdpOtdCellVariants: [
+            ...s.vdpOtdCellVariants,
+            { id, label, createdAt: new Date().toISOString().slice(0, 10) },
+          ],
+        }));
+        return id;
       },
+
+      removeVdpOtdCellVariant: (id) => {
+        const s = get();
+        if (s.vdpOtdCellVariants.length <= 1) return;
+        if (s.activeVdpOtdCellId === id) return;
+        set((s) => ({
+          vdpOtdCellVariants: s.vdpOtdCellVariants.filter((v) => v.id !== id),
+        }));
+      },
+
+      setActiveVdpOtdCellId: (id) => set({ activeVdpOtdCellId: id }),
 
       getActiveListingLabel: () => {
         const s = get();
@@ -133,23 +136,12 @@ export const useCTATests = create<CTATestState>()(
         const s = get();
         return s.vdpVariants.find((v) => v.id === s.activeVdpId)?.label ?? "Get Your Verified OTD";
       },
+
+      getActiveVdpOtdCellLabel: () => {
+        const s = get();
+        return s.vdpOtdCellVariants.find((v) => v.id === s.activeVdpOtdCellId)?.label ?? "GET OTD";
+      },
     }),
     { name: "caredge-cta-tests" }
   )
 );
-
-// Session ID: generated once per browser tab/session
-let _sessionId: string | null = null;
-export function getSessionId(): string {
-  if (_sessionId) return _sessionId;
-  if (typeof window !== "undefined") {
-    _sessionId = sessionStorage.getItem("caredge-session-id");
-    if (!_sessionId) {
-      _sessionId = `sess-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      sessionStorage.setItem("caredge-session-id", _sessionId);
-    }
-  } else {
-    _sessionId = "ssr";
-  }
-  return _sessionId;
-}
