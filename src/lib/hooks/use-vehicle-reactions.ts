@@ -1,11 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useUser } from "@clerk/nextjs";
 import { useVehicleReactions, type Reaction } from "@/lib/stores/vehicle-reactions";
 
 export function useVehicleReactionsQuery() {
-  const { isSignedIn } = useUser();
+  const { isSignedIn, isLoaded } = useUser();
+
+  // Clear store when user signs out
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      useVehicleReactions.getState().hydrate({});
+    }
+  }, [isLoaded, isSignedIn]);
 
   return useQuery<Record<string, Reaction>>({
     queryKey: ["user-reactions"],

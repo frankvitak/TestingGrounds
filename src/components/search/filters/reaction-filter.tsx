@@ -1,6 +1,8 @@
 "use client";
 
 import { ThumbsUp, ThumbsDown, Minus } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
+import { useAuthModal } from "@/lib/hooks/use-auth-modal";
 import { FilterSection } from "./shared";
 import { cn } from "@/lib/utils";
 
@@ -18,9 +20,15 @@ const OPTIONS: { value: ReactionFilterValue; label: string; icon: typeof ThumbsU
 ];
 
 export function ReactionFilter({ selected, onChange }: ReactionFilterProps) {
+  const { isSignedIn, isLoaded } = useUser();
+  const { openSignIn } = useAuthModal();
   const allSelected = selected.size === 3;
 
   const toggle = (value: ReactionFilterValue) => {
+    if (!isLoaded || !isSignedIn) {
+      openSignIn();
+      return;
+    }
     const next = new Set(selected);
     if (next.has(value)) {
       if (next.size > 1) next.delete(value);

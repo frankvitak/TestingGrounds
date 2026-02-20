@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Car, MapPin, Shield } from "lucide-react";
 import type { VehicleListing } from "@/types/listing";
+import { useUser } from "@clerk/nextjs";
 import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
 import { useVehicleReactionsQuery } from "@/lib/hooks/use-vehicle-reactions";
 
@@ -59,6 +60,7 @@ export function SimilarDealerCars({
 }: SimilarDealerCarsProps) {
   const [picks, setPicks] = useState<DealerPick[]>([]);
   const [loading, setLoading] = useState(true);
+  const { isSignedIn } = useUser();
   useVehicleReactionsQuery();
   const reactions = useVehicleReactions((s) => s.reactions);
 
@@ -130,8 +132,10 @@ export function SimilarDealerCars({
     );
   }
 
-  // Hide vehicles the user has already reacted to
-  const filteredPicks = picks.filter((p) => !reactions[p.vehicle.id]);
+  // Hide vehicles the user has already reacted to (only when signed in)
+  const filteredPicks = isSignedIn
+    ? picks.filter((p) => !reactions[p.vehicle.id])
+    : picks;
 
   if (filteredPicks.length === 0) return null;
 

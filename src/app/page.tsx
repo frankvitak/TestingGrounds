@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState } from "react";
+import { useUser } from "@clerk/nextjs";
 import { useSearch } from "@/lib/hooks/use-search";
 import { useFacets } from "@/lib/hooks/use-facets";
 import { useUIStore } from "@/lib/stores/ui-store";
@@ -42,6 +43,7 @@ function SearchPageSkeleton() {
 }
 
 function SearchPageContent() {
+  const { isSignedIn } = useUser();
   const { isMobileFilterOpen, openMobileFilter, closeMobileFilter } = useUIStore();
 
   const {
@@ -183,15 +185,15 @@ function SearchPageContent() {
   const totalPages = data?.total_pages ?? 0;
   const currentPage = data?.page ?? filters.page;
 
-  // Client-side reaction filtering
+  // Client-side reaction filtering — only applies when signed in
   const hits = useMemo(() => {
-    if (!enableLikeDislike || reactionFilter.size === 3) return rawHits;
+    if (!isSignedIn || !enableLikeDislike || reactionFilter.size === 3) return rawHits;
     return rawHits.filter((v) => {
       const reaction = reactions[v.id];
       if (!reaction) return reactionFilter.has("new");
       return reactionFilter.has(reaction);
     });
-  }, [rawHits, enableLikeDislike, reactionFilter, reactions]);
+  }, [rawHits, isSignedIn, enableLikeDislike, reactionFilter, reactions]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">

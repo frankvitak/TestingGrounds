@@ -14,13 +14,15 @@ interface ReactionButtonsProps {
 
 export function ReactionButtons({ vehicleId, position = "top-right" }: ReactionButtonsProps) {
   useVehicleReactionsQuery();
-  const { isSignedIn } = useUser();
+  const { isSignedIn, isLoaded } = useUser();
   const { openSignIn } = useAuthModal();
   const { reactions, setReaction, removeReaction } = useVehicleReactions();
-  const current = reactions[vehicleId];
+
+  // Only show reactions for signed-in users
+  const current = isSignedIn ? reactions[vehicleId] : undefined;
 
   const handleReaction = (reaction: "liked" | "disliked") => {
-    if (!isSignedIn) {
+    if (!isLoaded || !isSignedIn) {
       openSignIn();
       return;
     }
