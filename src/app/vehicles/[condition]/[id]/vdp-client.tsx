@@ -99,7 +99,7 @@ export function VDPClient({ vehicle }: VDPClientProps) {
   const [prevImageIndex, setPrevImageIndex] = useState<number | null>(null);
   const [flipDirection, setFlipDirection] = useState<"next" | "prev">("next");
   const [isFlipping, setIsFlipping] = useState(false);
-  const flipTimeout = useRef<ReturnType<typeof setTimeout>>();
+  const flipTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const isPro = useFeatureFlags((s) => s.showProData);
