@@ -15,6 +15,7 @@ import { Pagination } from "@/components/search/pagination";
 import { ResultsHeader } from "@/components/search/results-header";
 import { SearchSkeleton } from "@/components/search/search-skeleton";
 import { VehicleCard } from "@/components/search/vehicle-card";
+import { NaturalSearchBar } from "@/components/search/natural-search-bar";
 import { SearchX } from "lucide-react";
 import type { InventoryType } from "@/types/listing";
 
@@ -72,6 +73,7 @@ function SearchPageContent() {
     setMileageMax,
     setZip,
     setRadius,
+    setQuery,
     clearFilters,
     activeFilterCount,
     hasActiveFilters,
@@ -172,6 +174,9 @@ function SearchPageContent() {
     [filters.powertrain_type, setPowertrainType]
   );
 
+  // Feature flags
+  const enableNaturalSearch = useFeatureFlags((s) => s.enableNaturalSearch);
+
   // Reaction filter state
   const enableLikeDislike = useFeatureFlags((s) => s.enableLikeDislike);
   useVehicleReactionsQuery();
@@ -203,6 +208,15 @@ function SearchPageContent() {
         <p className="mt-0.5 text-xs text-muted-foreground">
           Browse thousands of vehicles from trusted dealers
         </p>
+        {enableNaturalSearch && (
+          <div className="mt-3">
+            <NaturalSearchBar
+              filters={filters}
+              query={filters.q ?? null}
+              onQueryChange={setQuery}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 gap-8 mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8">

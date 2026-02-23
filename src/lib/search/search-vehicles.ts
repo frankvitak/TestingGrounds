@@ -81,19 +81,26 @@ export async function searchVehicles(
   const sortBy = buildSortString(filters.sort, filters.condition);
 
   // Execute the search
+  const queryText = filters.q || "*";
+  const searchParams: Record<string, unknown> = {
+    q: queryText,
+    filter_by: filterBy,
+    sort_by: sortBy,
+    page: filters.page,
+    per_page: filters.per_page,
+    include_fields: INCLUDE_FIELDS,
+    facet_by: FACET_FIELDS,
+    max_facet_values: 100,
+  };
+  if (queryText !== "*") {
+    searchParams.query_by = "neo_make,neo_model,neo_trim,neo_body_type,seller_name";
+  }
+
   const result = await client
     .collections(collection)
     .documents()
-    .search({
-      q: "*",
-      filter_by: filterBy,
-      sort_by: sortBy,
-      page: filters.page,
-      per_page: filters.per_page,
-      include_fields: INCLUDE_FIELDS,
-      facet_by: FACET_FIELDS,
-      max_facet_values: 100,
-    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .search(searchParams as any);
 
   // Transform hits into VehicleListing[]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

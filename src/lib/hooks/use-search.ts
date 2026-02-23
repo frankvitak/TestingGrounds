@@ -36,6 +36,7 @@ const searchParsers = {
   mileage_max: parseAsInteger,
   zip: parseAsString,
   radius: parseAsInteger,
+  q: parseAsString,
 };
 
 // Options for nuqs — shallow: false so URL changes propagate
@@ -340,6 +341,13 @@ export function useSearch() {
     [setFilters]
   );
 
+  const setQuery = useCallback(
+    (q: string | null) => {
+      setFilters({ q, page: 1 });
+    },
+    [setFilters]
+  );
+
   const clearFilters = useCallback(() => {
     setFilters({
       condition: "used",
@@ -364,6 +372,7 @@ export function useSearch() {
       mileage_max: null,
       zip: null,
       radius: null,
+      q: null,
     });
   }, [setFilters]);
 
@@ -426,6 +435,7 @@ export function useSearch() {
     setMileageMax,
     setZip,
     setRadius,
+    setQuery,
     clearFilters,
 
     // Helpers

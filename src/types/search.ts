@@ -38,6 +38,7 @@ export interface SearchFilters {
   radius?: number;
   lat?: number;
   lng?: number;
+  q?: string;
 }
 
 export interface FacetValue {

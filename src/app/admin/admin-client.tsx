@@ -37,6 +37,10 @@ const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: stri
     label: "Like / Dislike",
     description: "Enable thumbs up/down reactions on vehicle cards with filtering",
   },
+  enableNaturalSearch: {
+    label: "Natural Search",
+    description: "Show a natural language search bar above listings",
+  },
 };
 
 interface AdminClientProps {

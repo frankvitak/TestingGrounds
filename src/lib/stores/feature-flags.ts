@@ -14,6 +14,8 @@ export interface FeatureFlags {
   hideUnderpriced: boolean;
   /** Enable like/dislike reactions on vehicle cards */
   enableLikeDislike: boolean;
+  /** Enable natural language search bar */
+  enableNaturalSearch: boolean;
 }
 
 interface FeatureFlagState extends FeatureFlags {
@@ -28,6 +30,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
   showStripeCTAs: false,
   hideUnderpriced: false,
   enableLikeDislike: false,
+  enableNaturalSearch: false,
 };
 
 export const useFeatureFlags = create<FeatureFlagState>()(

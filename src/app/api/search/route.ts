@@ -43,6 +43,7 @@ const searchParamsSchema = z.object({
   price_max: z.coerce.number().min(0).optional(),
   mileage_min: z.coerce.number().min(0).optional(),
   mileage_max: z.coerce.number().min(0).optional(),
+  q: z.string().optional(),
   zip: z.string().regex(/^\d{5}$/).optional(),
   radius: z.coerce.number().min(1).max(500).optional(),
   lat: z.coerce.number().min(-90).max(90).optional(),
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
       "page",
       "per_page",
       "sort",
+      "q",
       "year_min",
       "year_max",
       "price_min",
@@ -86,7 +88,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { condition, page, per_page, sort, ...ranges } = parsed.data;
+    const { condition, page, per_page, sort, q, ...ranges } = parsed.data;
 
     // Parse comma-separated array params (not in Zod schema to keep it simple)
     const make = parseCommaSeparated(searchParams.get("make"));
@@ -154,6 +156,7 @@ export async function GET(request: NextRequest) {
       transmission,
       engine,
       powertrain_type,
+      q,
       ...ranges,
     };
 
