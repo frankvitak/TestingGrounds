@@ -3,9 +3,14 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 
+type ReactionFilterValue = "liked" | "disliked" | "new";
+
 interface NaturalSearchBarProps {
   filters: Record<string, unknown>;
   query: string | null;
+  sort: string | null;
+  condition: string;
+  reactionFilter?: Set<ReactionFilterValue>;
   onQueryChange: (q: string | null) => void;
 }
 
@@ -13,9 +18,36 @@ function formatPrice(n: number): string {
   return "$" + n.toLocaleString("en-US");
 }
 
-function buildSentence(filters: Record<string, unknown>): string {
+/** Title Case a string — "all wheel drive" → "All Wheel Drive" */
+function titleCase(s: string): string {
+  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Title-case each item in an array */
+function tcList(arr: string[]): string[] {
+  return arr.map(titleCase);
+}
+
+const SORT_LABELS: Record<string, string> = {
+  price_asc: "lowest price first",
+  price_desc: "highest price first",
+  msrp_asc: "lowest MSRP first",
+  msrp_desc: "highest MSRP first",
+  year_desc: "newest first",
+  year_asc: "oldest first",
+  mileage_asc: "lowest mileage first",
+  distance_asc: "closest first",
+  dos_active_desc: "longest on site first",
+  dos_active_asc: "newest on site first",
+};
+
+function buildSentence(
+  filters: Record<string, unknown>,
+  sort: string | null,
+  condition: string,
+  reactionFilter?: Set<ReactionFilterValue>,
+): string {
   const parts: string[] = [];
-  const condition = (filters.condition as string) ?? "used";
   const make = filters.make as string[] | null;
   const model = filters.model as string[] | null;
   const bodyType = filters.body_type as string[] | null;
@@ -35,6 +67,15 @@ function buildSentence(filters: Record<string, unknown>): string {
   // "Show me all"
   parts.push("Show me all");
 
+  // Reaction filter
+  if (reactionFilter && reactionFilter.size < 3 && reactionFilter.size > 0) {
+    const labels: string[] = [];
+    if (reactionFilter.has("liked")) labels.push("liked");
+    if (reactionFilter.has("disliked")) labels.push("disliked");
+    if (reactionFilter.has("new")) labels.push("unrated");
+    parts.push(labels.join(" & "));
+  }
+
   // Year range
   if (yearMin && yearMax && yearMin !== yearMax) {
     parts.push(`${yearMin}–${yearMax}`);
@@ -47,27 +88,26 @@ function buildSentence(filters: Record<string, unknown>): string {
   }
 
   // Condition
-  const conditionLabel = condition === "certified" ? "Certified Pre-Owned" : condition.charAt(0).toUpperCase() + condition.slice(1);
+  const conditionLabel = condition === "certified" ? "Certified Pre-Owned" : titleCase(condition);
   parts.push(conditionLabel);
 
   // Make
   if (make && make.length > 0) {
-    parts.push(make.join(", "));
+    parts.push(tcList(make).join(", "));
   }
 
   // Model
   if (model && model.length > 0) {
-    parts.push(model.join(", "));
+    parts.push(tcList(model).join(", "));
   }
 
-  // Body type or "cars"
+  // Body type or "vehicles"
   if (bodyType && bodyType.length > 0) {
     if (bodyType.length === 1) {
-      // Use plural form
-      const bt = bodyType[0];
+      const bt = titleCase(bodyType[0]);
       parts.push(bt === "Truck" ? "Trucks" : bt === "Van" ? "Vans" : bt === "SUV" ? "SUVs" : bt + "s");
     } else {
-      parts.push(bodyType.join(" & ") + " vehicles");
+      parts.push(tcList(bodyType).join(" & ") + " vehicles");
     }
   } else {
     parts.push("vehicles");
@@ -100,23 +140,28 @@ function buildSentence(filters: Record<string, unknown>): string {
 
   // Extra attributes
   const extras: string[] = [];
-  if (drivetrain && drivetrain.length > 0) extras.push(drivetrain.join(", "));
-  if (fuelType && fuelType.length > 0) extras.push(fuelType.join(", "));
-  if (powertrainType && powertrainType.length > 0) extras.push(powertrainType.join(", "));
-  if (exteriorColor && exteriorColor.length > 0) extras.push(exteriorColor.join(", ") + " exterior");
+  if (drivetrain && drivetrain.length > 0) extras.push(tcList(drivetrain).join(", "));
+  if (fuelType && fuelType.length > 0) extras.push(tcList(fuelType).join(", "));
+  if (powertrainType && powertrainType.length > 0) extras.push(tcList(powertrainType).join(", "));
+  if (exteriorColor && exteriorColor.length > 0) extras.push(tcList(exteriorColor).join(", ") + " exterior");
 
   if (extras.length > 0) {
     parts.push("— " + extras.join(", "));
   }
 
+  // Sort
+  if (sort && SORT_LABELS[sort]) {
+    parts.push(`sorted by ${SORT_LABELS[sort]}`);
+  }
+
   return parts.join(" ");
 }
 
-export function NaturalSearchBar({ filters, query, onQueryChange }: NaturalSearchBarProps) {
+export function NaturalSearchBar({ filters, query, sort, condition, reactionFilter, onQueryChange }: NaturalSearchBarProps) {
   const [inputValue, setInputValue] = useState(query ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const sentence = useMemo(() => buildSentence(filters), [filters]);
+  const sentence = useMemo(() => buildSentence(filters, sort, condition, reactionFilter), [filters, sort, condition, reactionFilter]);
 
   const hasCustomQuery = !!query;
 

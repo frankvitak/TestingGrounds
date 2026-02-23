@@ -213,6 +213,9 @@ function SearchPageContent() {
             <NaturalSearchBar
               filters={filters}
               query={filters.q ?? null}
+              sort={filters.sort ?? null}
+              condition={filters.condition ?? "used"}
+              reactionFilter={enableLikeDislike ? reactionFilter : undefined}
               onQueryChange={setQuery}
             />
           </div>
