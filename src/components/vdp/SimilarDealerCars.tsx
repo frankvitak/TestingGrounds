@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Car, MapPin, Shield } from "lucide-react";
+import { Car, MapPin } from "lucide-react";
+import { CompactTransparencyBadge } from "@/components/transparency-score";
 import type { VehicleListing } from "@/types/listing";
 import { useUser } from "@clerk/nextjs";
 import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
@@ -173,12 +174,6 @@ function SimilarCard({
   const [imgFailed, setImgFailed] = useState(false);
   const showFallback = !vehicle.photo_url || imgFailed;
 
-  const gradeConfig =
-    grade === "A" ? { shield: "text-green-600", letter: "text-green-950" } :
-    grade === "B" ? { shield: "text-blue-500", letter: "text-blue-950" } :
-    grade === "C" ? { shield: "text-yellow-500", letter: "text-yellow-950" } :
-    { shield: "text-orange-500", letter: "text-orange-950" };
-
   return (
     <Link
       href={`/vehicles/${condition}/${vehicle.id}`}
@@ -225,12 +220,7 @@ function SimilarCard({
               </p>
             )}
           </div>
-          <div className="relative flex items-center justify-center w-7 h-7 shrink-0">
-            <Shield className={`w-7 h-7 ${gradeConfig.shield} fill-current`} />
-            <span className={`absolute text-[9px] font-black ${gradeConfig.letter}`} style={{ marginTop: '1px' }}>
-              {grade}
-            </span>
-          </div>
+          <CompactTransparencyBadge score={score} grade={grade} size="sm" />
         </div>
       </div>
     </Link>

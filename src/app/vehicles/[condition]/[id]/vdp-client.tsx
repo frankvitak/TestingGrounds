@@ -14,8 +14,8 @@ import {
   MapPin,
   Phone,
   ExternalLink,
-  Shield,
 } from "lucide-react";
+import { TransparencyBadge } from "@/components/transparency-score";
 import { Button } from "@/components/ui/button";
 import { RequestOTDModal } from "@/components/otd/request-otd-modal";
 import { MockStripeModal } from "@/components/otd/mock-stripe-modal";
@@ -448,28 +448,6 @@ function SpecRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function TransparencyBadge({ score, grade }: { score: number; grade: string }) {
-  const config =
-    grade === "A" ? { shield: "text-green-600", letter: "text-green-950" } :
-    grade === "B" ? { shield: "text-blue-500", letter: "text-blue-950" } :
-    grade === "C" ? { shield: "text-yellow-500", letter: "text-yellow-950" } :
-    { shield: "text-orange-500", letter: "text-orange-950" };
-
-  return (
-    <div className="inline-flex items-center gap-2.5 rounded-lg border bg-muted/40 px-3 py-2">
-      <div className="relative flex items-center justify-center w-10 h-10">
-        <Shield className={`w-10 h-10 ${config.shield} fill-current`} />
-        <span className={`absolute text-sm font-black ${config.letter}`} style={{ marginTop: '2px' }}>
-          {grade}
-        </span>
-      </div>
-      <div className="leading-none">
-        <p className="text-[10px] text-muted-foreground">Transparency</p>
-        <p className="text-sm font-bold">{score}/100</p>
-      </div>
-    </div>
-  );
-}
 
 function ProMarketInsights({
   market,

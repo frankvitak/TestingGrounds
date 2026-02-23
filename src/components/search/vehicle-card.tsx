@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { OTDCTAButton } from "@/components/otd-cta-button";
 import { cn } from "@/lib/utils";
 import type { VehicleListing, InventoryType } from "@/types/listing";
-import { Car, MapPin, Shield } from "lucide-react";
+import { Car, MapPin } from "lucide-react";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
 import { ReactionButtons } from "./reaction-buttons";
+import { CompactTransparencyBadge } from "@/components/transparency-score";
 
 function formatPrice(price: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -64,68 +65,6 @@ function DistancePin({ distance }: { distance?: number }) {
   );
 }
 
-function CompactTransparencyBadge({ score, grade }: { score: number; grade: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-
-  const config =
-    grade === "A" ? { shield: "text-green-600", letter: "text-green-950", bar: "bg-green-500" } :
-    grade === "B" ? { shield: "text-blue-500", letter: "text-blue-950", bar: "bg-blue-500" } :
-    grade === "C" ? { shield: "text-yellow-500", letter: "text-yellow-950", bar: "bg-yellow-500" } :
-    { shield: "text-orange-500", letter: "text-orange-950", bar: "bg-orange-500" };
-
-  const breakdown = [
-    { label: "Price Transparency", value: 85 },
-    { label: "Listing Accuracy", value: 78 },
-    { label: "Fee Disclosure", value: 80 },
-    { label: "Responsiveness", value: 84 },
-  ];
-
-  return (
-    <>
-      <div
-        ref={ref}
-        className="relative flex items-center justify-center w-10 h-10 cursor-default shrink-0"
-        onMouseEnter={() => {
-          const rect = ref.current?.getBoundingClientRect();
-          if (rect) setPos({ x: rect.left + rect.width / 2, y: rect.top });
-        }}
-        onMouseLeave={() => setPos(null)}
-      >
-        <Shield className={`w-10 h-10 ${config.shield} fill-current`} />
-        <span className={`absolute text-base font-bold ${config.letter} drop-shadow-sm`} style={{ marginTop: '2px' }}>
-          {grade}
-        </span>
-      </div>
-      {pos &&
-        createPortal(
-          <div
-            className="fixed z-[9999] pointer-events-none w-52 rounded-lg border bg-card p-3 shadow-lg"
-            style={{ left: pos.x, top: pos.y, transform: "translate(-50%, -100%) translateY(-8px)" }}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-foreground">Transparency Score</span>
-              <span className="text-sm font-bold text-foreground">{score}/100</span>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {breakdown.map((item) => (
-                <div key={item.label}>
-                  <div className="flex justify-between text-[10px] text-muted-foreground mb-0.5">
-                    <span>{item.label}</span>
-                    <span className="font-medium">{item.value}</span>
-                  </div>
-                  <div className="h-1 rounded-full bg-muted">
-                    <div className={`h-1 rounded-full ${config.bar}`} style={{ width: `${item.value}%` }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>,
-          document.body
-        )}
-    </>
-  );
-}
 
 export function VehicleCard({ vehicle, condition, className }: VehicleCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
