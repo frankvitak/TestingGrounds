@@ -88,7 +88,7 @@ function buildSentence(
   }
 
   // Condition
-  const conditionLabel = condition === "certified" ? "Certified Pre-Owned" : titleCase(condition);
+  const conditionLabel = condition === "certified" ? "Certified Pre-Owned" : condition;
   parts.push(conditionLabel);
 
   // Make

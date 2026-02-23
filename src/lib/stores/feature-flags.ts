@@ -30,7 +30,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
   showStripeCTAs: false,
   hideUnderpriced: false,
   enableLikeDislike: false,
-  enableNaturalSearch: false,
+  enableNaturalSearch: true,
 };
 
 export const useFeatureFlags = create<FeatureFlagState>()(
