@@ -25,6 +25,17 @@ function getBreakdown(score: number) {
   ];
 }
 
+/** Deterministic transparency score from dealer name */
+export function getDealerTransparency(dealerName: string): { score: number; grade: string } {
+  let hash = 0;
+  for (let i = 0; i < dealerName.length; i++) {
+    hash = ((hash << 5) - hash + dealerName.charCodeAt(i)) | 0;
+  }
+  const score = 65 + Math.abs(hash % 30); // 65-94
+  const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : "D";
+  return { score, grade };
+}
+
 function TooltipPopup({ score, grade, pos }: { score: number; grade: string; pos: { x: number; y: number } }) {
   const config = getConfig(grade);
   const breakdown = getBreakdown(score);

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Car, MapPin } from "lucide-react";
-import { CompactTransparencyBadge } from "@/components/transparency-score";
+import { CompactTransparencyBadge, getDealerTransparency } from "@/components/transparency-score";
 import type { VehicleListing } from "@/types/listing";
 import { useUser } from "@clerk/nextjs";
 import { useVehicleReactions } from "@/lib/stores/vehicle-reactions";
@@ -39,16 +39,6 @@ interface DealerPick {
   transparencyGrade: string;
 }
 
-/** Deterministic transparency score from dealer name */
-function getDealerTransparency(dealerName: string): { score: number; grade: string } {
-  let hash = 0;
-  for (let i = 0; i < dealerName.length; i++) {
-    hash = ((hash << 5) - hash + dealerName.charCodeAt(i)) | 0;
-  }
-  const score = 65 + Math.abs(hash % 30); // 65-94
-  const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : "D";
-  return { score, grade };
-}
 
 export function SimilarDealerCars({
   make,

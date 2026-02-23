@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useOTDStore } from "@/lib/stores/otd-store";
 import { useNegotiationsQuery } from "@/lib/hooks/use-negotiations";
+import { CompactTransparencyBadge, getDealerTransparency } from "@/components/transparency-score";
 
 // Mock vehicle data for lookup
 const MOCK_VEHICLES: Record<string, any> = {
@@ -144,6 +145,10 @@ export function DashboardClient() {
               <div className="flex-1">
                 <h3 className="font-semibold">{title}</h3>
                 <p className="text-sm text-muted-foreground">{vehicle.trim}</p>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <CompactTransparencyBadge score={getDealerTransparency(vehicle.dealer_name).score} grade={getDealerTransparency(vehicle.dealer_name).grade} size="sm" />
+                  <span className="text-xs text-muted-foreground">{vehicle.dealer_name}</span>
+                </div>
                 <div className="mt-2 flex items-center justify-between">
                   <span className="text-primary font-bold">
                     {formatPrice(vehicle.price)}

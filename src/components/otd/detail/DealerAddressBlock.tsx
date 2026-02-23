@@ -1,11 +1,14 @@
 /**
  * DealerAddressBlock — Reusable dealer contact info block.
  *
- * Renders the dealer name, distance badge, street address (split at commas),
- * and phone number as a tel: link. Used by both BestOfferDisplay and
- * WaitingForOfferDisplay so the layout stays consistent.
+ * Renders the dealer name with transparency score, distance badge, street address
+ * (split at commas), and phone number as a tel: link. Used by both BestOfferDisplay
+ * and WaitingForOfferDisplay so the layout stays consistent.
  */
+"use client";
+
 import { MapPin, Phone } from "lucide-react";
+import { CompactTransparencyBadge, getDealerTransparency } from "@/components/transparency-score";
 
 interface DealerAddressBlockProps {
   dealerName: string;
@@ -25,10 +28,13 @@ export default function DealerAddressBlock({
   const streetLine = addressParts[0] ?? "";
   const cityStateLine = addressParts.slice(1).join(",").trim();
 
+  const { score, grade } = getDealerTransparency(dealerName);
+
   return (
     <div className="text-right">
-      {/* Dealer name + distance badge */}
+      {/* Dealer name + transparency + distance badge */}
       <div className="flex items-center justify-end gap-2">
+        <CompactTransparencyBadge score={score} grade={grade} size="sm" />
         <p className="text-sm font-medium text-[var(--foreground)]">
           {dealerName}
         </p>

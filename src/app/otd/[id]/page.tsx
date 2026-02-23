@@ -11,7 +11,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import Image from "next/image";
+
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, LayoutDashboard } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
@@ -118,24 +118,11 @@ export default function OTDDetailPage({
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--background)]">
-      {/* Header with logo, back navigation, dashboard link, and breadcrumbs */}
+      {/* Header with back navigation, breadcrumbs, and dashboard link */}
       <header className="shrink-0 z-30 border-b border-[var(--border)] bg-[var(--card)]">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between">
+          <div className="flex h-12 items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
-              {/* Logo → home */}
-              <Link href="/" className="shrink-0">
-                <Image
-                  src="/ce-logo-blue.svg"
-                  alt="CarEdge"
-                  width={140}
-                  height={32}
-                  priority
-                />
-              </Link>
-
-              <div className="h-6 w-px bg-[var(--border)]" />
-
               {/* Contextual back button — goes to previous page (VDP, listings, or dashboard) */}
               {backHref ? (
                 <Link
