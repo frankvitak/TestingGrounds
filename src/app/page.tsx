@@ -29,13 +29,13 @@ export default function SearchPage() {
 function SearchPageSkeleton() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 mx-auto w-full max-w-7xl px-4 pt-6 pb-4 sm:px-6 lg:px-8">
+      <div className="shrink-0 mx-auto w-full max-w-[1320px] px-4 pt-6 pb-4 sm:px-6 lg:px-8">
         <h1 className="text-lg font-semibold tracking-tight">Find Your Car</h1>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Browse thousands of vehicles from trusted dealers
         </p>
       </div>
-      <div className="flex-1 overflow-y-auto mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="flex-1 overflow-y-auto mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8">
         <SearchSkeleton />
       </div>
     </div>
@@ -198,14 +198,14 @@ function SearchPageContent() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Page header — fixed above the scrollable area */}
-      <div className="shrink-0 mx-auto w-full max-w-7xl px-4 pt-6 pb-4 sm:px-6 lg:px-8">
+      <div className="shrink-0 mx-auto w-full max-w-[1320px] px-4 pt-6 pb-4 sm:px-6 lg:px-8">
         <h1 className="text-lg font-semibold tracking-tight">Find Your Car</h1>
         <p className="mt-0.5 text-xs text-muted-foreground">
           Browse thousands of vehicles from trusted dealers
         </p>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-8 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="flex min-h-0 flex-1 gap-8 mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8">
         {/* Sidebar */}
         <FilterSidebar
           condition={filters.condition ?? "used"}

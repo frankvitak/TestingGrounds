@@ -33,7 +33,7 @@ export default async function OTDDashboardPage() {
     <div className="h-screen flex flex-col overflow-hidden">
       {/* Header - Fixed */}
       <header className="shrink-0 border-b border-[var(--border)] bg-[var(--card)] z-10">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center gap-3">
               <h1 className="text-lg font-semibold text-[var(--foreground)]">
@@ -52,7 +52,7 @@ export default async function OTDDashboardPage() {
 
       {/* Main Content - fills remaining height */}
       <div className="flex-1 overflow-hidden">
-        <div className="mx-auto max-w-[1600px] h-full flex flex-col lg:flex-row gap-6 px-4 sm:px-6 lg:px-8 py-6">
+        <div className="mx-auto max-w-[1320px] h-full flex flex-col lg:flex-row gap-6 px-4 sm:px-6 lg:px-8 py-6">
           {/* Left Column - negotiation list scrolls internally */}
           <div className="flex-1 lg:w-[70%] flex flex-col gap-6 overflow-hidden pr-1">
             {/* Statistics Summary */}

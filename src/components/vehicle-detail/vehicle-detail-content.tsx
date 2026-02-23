@@ -53,7 +53,7 @@ export function VehicleDetailContent({
   const visibleBadges = badges.filter((b) => b.show);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8">
       {/* Back navigation */}
       <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2">
         <Link href="/">

@@ -1,6 +1,6 @@
 export default function VehicleDetailLoading() {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 lg:px-8">
       {/* Back button skeleton */}
       <div className="mb-6 h-9 w-32 animate-pulse rounded-lg bg-muted" />
 

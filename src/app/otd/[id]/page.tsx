@@ -120,7 +120,7 @@ export default function OTDDetailPage({
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--background)]">
       {/* Header with logo, back navigation, dashboard link, and breadcrumbs */}
       <header className="shrink-0 z-30 border-b border-[var(--border)] bg-[var(--card)]">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
               {/* Logo → home */}
@@ -179,7 +179,7 @@ export default function OTDDetailPage({
       </header>
 
       {/* Main content */}
-      <main className="flex-1 overflow-hidden mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 w-full">
+      <main className="flex-1 overflow-hidden mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 w-full">
         {detail ? (
           <DetailPageClient detail={detail} chatMessages={chatMessages} />
         ) : (
