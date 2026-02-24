@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Shield, Wrench, RotateCcw, FlaskConical } from "lucide-react";
+import { Shield, Wrench, RotateCcw, FlaskConical, Globe } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,7 @@ import {
 import { useDevTools } from "@/lib/stores/dev-tools";
 import { useOTDStore } from "@/lib/stores/otd-store";
 import { CTATestsTab } from "./cta-tests-tab";
+import { TrafficSourcesTab } from "./traffic-sources-tab";
 
 const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: string }> = {
   showProData: {
@@ -51,7 +52,7 @@ interface AdminClientProps {
   email: string;
 }
 
-type Tab = "admin" | "cta-tests";
+type Tab = "admin" | "cta-tests" | "traffic";
 
 export function AdminClient({ email }: AdminClientProps) {
   const [activeTab, setActiveTab] = useState<Tab>("admin");
@@ -88,6 +89,17 @@ export function AdminClient({ email }: AdminClientProps) {
             <FlaskConical className="size-3.5" />
             CTA Tests
           </button>
+          <button
+            onClick={() => setActiveTab("traffic")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === "traffic"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Globe className="size-3.5" />
+            Traffic Sources
+          </button>
         </div>
       </header>
 
@@ -97,8 +109,10 @@ export function AdminClient({ email }: AdminClientProps) {
           <div className="mx-auto max-w-2xl px-6 py-8">
             <AdminPanelContent email={email} />
           </div>
-        ) : (
+        ) : activeTab === "cta-tests" ? (
           <CTATestsTab />
+        ) : (
+          <TrafficSourcesTab />
         )}
       </div>
     </div>
