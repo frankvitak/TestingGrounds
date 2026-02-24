@@ -41,6 +41,10 @@ const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: stri
     label: "Natural Search",
     description: "Show a natural language search bar above listings",
   },
+  enableHotTakes: {
+    label: "Hot Takes",
+    description: "Enable tinder-style vehicle swiping mode in search results",
+  },
 };
 
 interface AdminClientProps {

@@ -14,18 +14,23 @@ import { Search, X } from "lucide-react";
 export function FilterSection({
   label,
   onClear,
+  headerExtra,
   children,
 }: {
   label: string;
   onClear?: () => void;
+  headerExtra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {label}
-        </Label>
+        <div className="flex items-center gap-2">
+          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {label}
+          </Label>
+          {headerExtra}
+        </div>
         {onClear && (
           <button
             onClick={onClear}

@@ -204,22 +204,26 @@ function SearchPageContent() {
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Page header — fixed above the scrollable area */}
       <div className="shrink-0 mx-auto w-full max-w-[1320px] px-4 pt-6 pb-4 sm:px-6 lg:px-8">
-        <h1 className="text-lg font-semibold tracking-tight">Find Your Car</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Browse thousands of vehicles from trusted dealers
-        </p>
-        {enableNaturalSearch && (
-          <div className="mt-3">
-            <NaturalSearchBar
-              filters={filters}
-              query={filters.q ?? null}
-              sort={filters.sort ?? null}
-              condition={filters.condition ?? "used"}
-              reactionFilter={enableLikeDislike ? reactionFilter : undefined}
-              onQueryChange={setQuery}
-            />
+        <div className="flex items-center gap-4">
+          <div className="shrink-0">
+            <h1 className="text-lg font-semibold tracking-tight">Find Your Car</h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Browse thousands of vehicles from trusted dealers
+            </p>
           </div>
-        )}
+          {enableNaturalSearch && (
+            <div className="flex-1 min-w-0">
+              <NaturalSearchBar
+                filters={filters}
+                query={filters.q ?? null}
+                sort={filters.sort ?? null}
+                condition={filters.condition ?? "used"}
+                reactionFilter={enableLikeDislike ? reactionFilter : undefined}
+                onQueryChange={setQuery}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 gap-8 mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8">
@@ -274,6 +278,7 @@ function SearchPageContent() {
           onReactionFilterChange={setReactionFilter}
           isOpen={isMobileFilterOpen}
           onOpenChange={(open) => open ? openMobileFilter() : closeMobileFilter()}
+          hits={hits}
         />
 
         {/* Main content — this is the scrollable area */}

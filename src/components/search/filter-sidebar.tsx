@@ -32,7 +32,9 @@ import { EngineFilter } from "./filters/engine-filter";
 import { PowertrainFilter } from "./filters/powertrain-filter";
 import { ZipRadiusFilter } from "./filters/zip-radius-filter";
 import { ReactionFilter, type ReactionFilterValue } from "./filters/reaction-filter";
+import { HotTakesButton } from "./hot-takes";
 import { useFeatureFlags } from "@/lib/stores/feature-flags";
+import type { VehicleListing } from "@/types/listing";
 
 // ── Types ──────────────────────────────────────────────────
 interface FilterSidebarProps {
@@ -90,6 +92,9 @@ interface FilterSidebarProps {
   // Reaction filter (client-side)
   reactionFilter: Set<ReactionFilterValue>;
   onReactionFilterChange: (selected: Set<ReactionFilterValue>) => void;
+
+  // Vehicles for Hot Takes
+  hits: VehicleListing[];
 
   // Helpers
   hasActiveFilters: boolean;
@@ -183,6 +188,7 @@ function FilterContent({
   hasActiveFilters,
   reactionFilter,
   onReactionFilterChange,
+  hits,
 }: Omit<FilterSidebarProps, "isOpen" | "onOpenChange" | "activeFilterCount">) {
   const showMileage = condition !== "new";
   const showTrim = make && make.length > 0;
@@ -190,12 +196,13 @@ function FilterContent({
 
   return (
     <div className="flex flex-col gap-1">
-      {/* Reaction filter (client-side, feature-flagged) */}
+      {/* Reaction filter + Hot Takes (client-side, feature-flagged) */}
       {enableLikeDislike && (
         <>
           <ReactionFilter
             selected={reactionFilter}
             onChange={onReactionFilterChange}
+            headerExtra={<HotTakesButton vehicles={hits} />}
           />
           <Separator />
         </>

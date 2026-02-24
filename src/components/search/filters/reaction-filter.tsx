@@ -11,6 +11,7 @@ export type ReactionFilterValue = "liked" | "disliked" | "new";
 interface ReactionFilterProps {
   selected: Set<ReactionFilterValue>;
   onChange: (selected: Set<ReactionFilterValue>) => void;
+  headerExtra?: React.ReactNode;
 }
 
 const OPTIONS: { value: ReactionFilterValue; label: string; icon: typeof ThumbsUp }[] = [
@@ -19,7 +20,7 @@ const OPTIONS: { value: ReactionFilterValue; label: string; icon: typeof ThumbsU
   { value: "disliked", label: "Disliked", icon: ThumbsDown },
 ];
 
-export function ReactionFilter({ selected, onChange }: ReactionFilterProps) {
+export function ReactionFilter({ selected, onChange, headerExtra }: ReactionFilterProps) {
   const { isSignedIn, isLoaded } = useUser();
   const { openSignIn } = useAuthModal();
   const allSelected = selected.size === 3;
@@ -42,6 +43,7 @@ export function ReactionFilter({ selected, onChange }: ReactionFilterProps) {
     <FilterSection
       label="Reactions"
       onClear={!allSelected ? () => onChange(new Set(["liked", "disliked", "new"])) : undefined}
+      headerExtra={headerExtra}
     >
       <div className="flex gap-2">
         {OPTIONS.map(({ value, label, icon: Icon }) => (

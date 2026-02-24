@@ -16,6 +16,8 @@ export interface FeatureFlags {
   enableLikeDislike: boolean;
   /** Enable natural language search bar */
   enableNaturalSearch: boolean;
+  /** Enable Hot Takes tinder-style vehicle swiping */
+  enableHotTakes: boolean;
 }
 
 interface FeatureFlagState extends FeatureFlags {
@@ -31,6 +33,7 @@ const DEFAULT_FLAGS: FeatureFlags = {
   hideUnderpriced: false,
   enableLikeDislike: false,
   enableNaturalSearch: true,
+  enableHotTakes: true,
 };
 
 export const useFeatureFlags = create<FeatureFlagState>()(
