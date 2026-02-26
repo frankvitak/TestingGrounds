@@ -45,10 +45,10 @@ function main() {
   var events = Events({
     from_date: "${from}",
     to_date: "${to}",
-    event_selectors: [{
-      event: "Page View",
-      selector: 'properties["Name"] == "Lead Sales Success Page"'
-    }]
+    event_selectors: [{ event: "Page View" }]
+  })
+  .filter(function(e) {
+    return e.properties.Name === "Lead Sales Success Page";
   });
 
   ${isUnique ? `
