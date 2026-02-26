@@ -61,9 +61,17 @@ async function segmentationQuery(
   url.searchParams.set("type", type);
   url.searchParams.set("where", where);
 
-  const res = await fetch(url.toString(), {
+  let res = await fetch(url.toString(), {
     headers: { Authorization: `Basic ${auth}` },
   });
+
+  // Retry once after 2s on rate limit
+  if (res.status === 429) {
+    await new Promise((r) => setTimeout(r, 2000));
+    res = await fetch(url.toString(), {
+      headers: { Authorization: `Basic ${auth}` },
+    });
+  }
 
   if (!res.ok) {
     const text = await res.text();
