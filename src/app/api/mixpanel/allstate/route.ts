@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("to_date", to);
   url.searchParams.set("unit", unit);
   url.searchParams.set("type", type);
-  url.searchParams.set("where", 'properties["Name"] == "Lead Sales Success Page"');
+  url.searchParams.set("where", 'properties["Category"] == "Lead Sales Flow" and properties["Version"] == "Success Page"');
   // Segment on boolean: does the URL contain all_state=true?
   url.searchParams.set("on", '"all_state=true" in properties["$current_url"]');
 
