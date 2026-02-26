@@ -11,28 +11,11 @@ const FROM_DATE = "2025-02-25";
 type TimeUnit = "hour" | "day";
 type CountType = "unique" | "general";
 
-// ─── Mixpanel query definitions ─────────────────────────────────────
-const QUERIES = {
-  withWidget: {
-    event: "Page View",
-    where: 'properties["Name"] == "Lead Sales Success Page" and properties["Current URL"] contains "all_state=true"',
-    label: "Widget Auto-Opened",
-    color: "#2563eb",
-  },
-  withoutWidget: {
-    event: "Page View",
-    where: 'properties["Name"] == "Lead Sales Success Page" and not (properties["Current URL"] contains "all_state=true")',
-    label: "No Widget (organic)",
-    color: "#94a3b8",
-  },
-} as const;
-
-// ─── Mixpanel types ─────────────────────────────────────────────────
-interface MixpanelSegmentationData {
-  data: {
-    series: string[];
-    values: Record<string, Record<string, number>>;
-  };
+// ─── API response shape ─────────────────────────────────────────────
+interface AllstateResponse {
+  series: string[];
+  widget: Record<string, number>;
+  noWidget: Record<string, number>;
 }
 
 interface SeriesData {
@@ -55,35 +38,29 @@ export function AllstateTab() {
     setError(null);
     const to = new Date().toISOString().slice(0, 10);
 
-    const fetchOne = (q: { event: string; where: string }) => {
-      const params = new URLSearchParams({
-        from: FROM_DATE,
-        to,
-        event: q.event,
-        where: q.where,
-        unit,
-        type: countType,
-      });
-      return fetch(`/api/mixpanel/allstate?${params}`)
-        .then((res) => {
-          if (!res.ok) throw new Error(`API error ${res.status}`);
-          return res.json() as Promise<MixpanelSegmentationData>;
-        })
-        .then((json): SeriesData => {
-          const series = json?.data?.series ? [...json.data.series].sort() : [];
-          const values = series.map((d) =>
-            Object.values(json?.data?.values || {}).reduce(
-              (sum, seg) => sum + (seg[d] ?? 0), 0
-            )
-          );
-          return { series, values, total: values.reduce((a, b) => a + b, 0) };
-        });
-    };
+    const params = new URLSearchParams({
+      from: FROM_DATE,
+      to,
+      event: "Page View",
+      unit,
+      type: countType,
+    });
 
-    Promise.all([fetchOne(QUERIES.withWidget), fetchOne(QUERIES.withoutWidget)])
-      .then(([w, wo]) => {
-        setWithWidget(w);
-        setWithoutWidget(wo);
+    fetch(`/api/mixpanel/allstate?${params}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`API error ${res.status}`);
+        return res.json() as Promise<AllstateResponse>;
+      })
+      .then((json) => {
+        const series = json.series || [];
+
+        const toSD = (buckets: Record<string, number>): SeriesData => {
+          const values = series.map((d) => buckets[d] ?? 0);
+          return { series, values, total: values.reduce((a, b) => a + b, 0) };
+        };
+
+        setWithWidget(toSD(json.widget || {}));
+        setWithoutWidget(toSD(json.noWidget || {}));
         setLoading(false);
       })
       .catch((err) => {
@@ -128,7 +105,6 @@ export function AllstateTab() {
 
       {/* Content */}
       <div className="px-6 py-6 space-y-6">
-        {/* Header */}
         <div>
           <h3 className="text-lg font-semibold flex items-center gap-2">
             <Building2 className="size-5 text-primary" />
@@ -142,11 +118,7 @@ export function AllstateTab() {
         {/* KPI cards */}
         {hasData && (
           <div className="grid grid-cols-3 gap-3">
-            <KpiCard
-              label="Total Success Page"
-              value={totalAll}
-              sub="All visitors"
-            />
+            <KpiCard label="Total Success Page" value={totalAll} sub="All visitors" />
             <KpiCard
               label="Widget Auto-Opened"
               value={widgetTotal}
@@ -161,20 +133,18 @@ export function AllstateTab() {
           </div>
         )}
 
-        {/* Chart */}
+        {/* States */}
         {!hasData && !loading && !error && (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
             Click <strong>Load Data</strong> to fetch widget performance data
           </div>
         )}
-
         {loading && (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
             <Loader2 className="size-4 animate-spin" />
-            Loading Mixpanel data...
+            Loading Mixpanel data…
           </div>
         )}
-
         {error && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
             <p>Failed to load: {error}</p>
@@ -225,22 +195,10 @@ function ToggleGroup<T extends string>({
 }
 
 // ─── KPI Card ───────────────────────────────────────────────────────
-function KpiCard({
-  label,
-  value,
-  sub,
-  highlight,
-}: {
-  label: string;
-  value: number;
-  sub: string;
-  highlight?: boolean;
-}) {
+function KpiCard({ label, value, sub, highlight }: { label: string; value: number; sub: string; highlight?: boolean }) {
   return (
     <div className={`rounded-lg border p-4 text-center ${highlight ? "border-primary/40 bg-primary/5" : ""}`}>
-      <p className={`text-2xl font-bold tabular-nums ${highlight ? "text-primary" : ""}`}>
-        {value.toLocaleString()}
-      </p>
+      <p className={`text-2xl font-bold tabular-nums ${highlight ? "text-primary" : ""}`}>{value.toLocaleString()}</p>
       <p className="text-xs font-medium text-muted-foreground mt-1">{label}</p>
       <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>
     </div>
@@ -259,7 +217,6 @@ function OverlayChart({
   unit: TimeUnit;
   onRefresh: () => void;
 }) {
-  // Merge both series onto a shared timeline
   const allDates = useMemo(() => {
     const set = new Set([...withWidget.series, ...withoutWidget.series]);
     return [...set].sort();
@@ -291,7 +248,6 @@ function OverlayChart({
   const maxVal = Math.max(1, ...widgetValues, ...noWidgetValues);
   const total = allDates.length;
 
-  // Go-live position
   const goLiveIdx = useMemo(() => {
     if (unit === "hour") return allDates.findIndex((s) => s >= GO_LIVE);
     return allDates.findIndex((s) => s >= "2025-02-25");
@@ -317,9 +273,9 @@ function OverlayChart({
       return `${x},${y}`;
     }).join(" ");
 
-  const lines: { label: string; color: string; values: number[]; total: number }[] = [
-    { label: QUERIES.withWidget.label, color: QUERIES.withWidget.color, values: widgetValues, total: withWidget.total },
-    { label: QUERIES.withoutWidget.label, color: QUERIES.withoutWidget.color, values: noWidgetValues, total: withoutWidget.total },
+  const lines = [
+    { label: "Widget Auto-Opened", color: "#2563eb", values: widgetValues, total: withWidget.total },
+    { label: "No Widget (organic)", color: "#94a3b8", values: noWidgetValues, total: withoutWidget.total },
   ];
 
   return (
@@ -329,19 +285,14 @@ function OverlayChart({
           <h4 className="text-sm font-semibold">Success Page Traffic — Widget vs No Widget</h4>
           <p className="text-xs text-muted-foreground">{unit === "hour" ? "Hourly" : "Daily"} breakdown since go-live</p>
         </div>
-        <button
-          onClick={onRefresh}
-          className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-        >
+        <button onClick={onRefresh} className="text-[10px] text-muted-foreground hover:text-foreground transition-colors">
           ↻ Refresh
         </button>
       </div>
 
       <div className="flex gap-4">
-        {/* SVG */}
         <div className="flex-1 min-w-0 overflow-x-auto">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-            {/* Y grid */}
             {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
               const y = PAD_T + chartH * (1 - pct);
               const val = Math.round(maxVal * pct);
@@ -353,7 +304,6 @@ function OverlayChart({
               );
             })}
 
-            {/* Go-live line */}
             {goLiveX !== null && (
               <g>
                 <line x1={goLiveX} x2={goLiveX} y1={PAD_T} y2={PAD_T + chartH} stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="4 3" />
@@ -361,7 +311,6 @@ function OverlayChart({
               </g>
             )}
 
-            {/* X labels */}
             {allDates.map((d, i) => {
               const labelCount = unit === "hour" ? 8 : 7;
               const step = Math.max(1, Math.floor(total / labelCount));
@@ -374,7 +323,6 @@ function OverlayChart({
               );
             })}
 
-            {/* Lines */}
             {lines.map((line) => (
               <g key={line.label}>
                 <polyline points={makePath(line.values)} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" />
@@ -388,7 +336,6 @@ function OverlayChart({
           </svg>
         </div>
 
-        {/* Legend */}
         <div className="shrink-0 w-40 space-y-4 pt-2">
           {lines.map((line) => (
             <div key={line.label} className="flex items-start gap-2">
@@ -397,7 +344,7 @@ function OverlayChart({
                 <p className="text-xs font-semibold leading-tight">{line.label}</p>
                 <p className="text-lg font-bold tabular-nums">{line.total.toLocaleString()}</p>
                 <p className="text-[10px] text-muted-foreground">
-                  {total > 0 ? (line.total / total).toFixed(1) : "0"} avg/{unit === "hour" ? "hr" : "day"}
+                  {allDates.length > 0 ? (line.total / allDates.length).toFixed(1) : "0"} avg/{unit === "hour" ? "hr" : "day"}
                 </p>
               </div>
             </div>
