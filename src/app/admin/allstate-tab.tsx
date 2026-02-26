@@ -149,12 +149,8 @@ export function AllstateTab() {
 
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
-        {/* Load controls + KPI cards + donut */}
-        <div className="flex items-center gap-3">
-          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
-            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
-            {hasData ? "Reload" : "Load Data"}
-          </Button>
+        {/* Load controls — right-aligned */}
+        <div className="flex items-center justify-end gap-3">
           {hasData && (
             <button
               onClick={() => fetchData(true)}
@@ -164,6 +160,10 @@ export function AllstateTab() {
               Force Refresh
             </button>
           )}
+          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
+            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
+            {hasData ? "Reload" : "Load Data"}
+          </Button>
         </div>
 
         {hasData && (
