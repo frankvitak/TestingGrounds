@@ -63,6 +63,14 @@ export async function GET(req: NextRequest) {
   }
 
   const json = await res.json();
+
+  // Debug: return raw response shape so we can verify the query is filtering correctly
+  const debugKeys = Object.keys(json?.data?.values || {});
+  const debugTotals: Record<string, number> = {};
+  for (const [k, v] of Object.entries(json?.data?.values || {})) {
+    debugTotals[k] = Object.values(v as Record<string, number>).reduce((a, b) => a + b, 0);
+  }
+
   const series: string[] = json?.data?.series ? [...json.data.series].sort() : [];
   const values: Record<string, Record<string, number>> = json?.data?.values || {};
 
@@ -83,7 +91,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const data = { series, widget, noWidget };
+  const data = { series, widget, noWidget, _debug: { keys: debugKeys, totals: debugTotals, queryUrl: url.toString().replace(/Basic [^&]+/, "Basic ***") } };
   cache.set(cacheKey, { data, expires: Date.now() + CACHE_TTL });
 
   return NextResponse.json(data);
