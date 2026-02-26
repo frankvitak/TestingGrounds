@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Shield, Wrench, RotateCcw, FlaskConical, Globe } from "lucide-react";
+import { Shield, Wrench, RotateCcw, FlaskConical, Globe, Building2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +12,7 @@ import { useDevTools } from "@/lib/stores/dev-tools";
 import { useOTDStore } from "@/lib/stores/otd-store";
 import { CTATestsTab } from "./cta-tests-tab";
 import { TrafficSourcesTab } from "./traffic-sources-tab";
+import { AllstateTab } from "./allstate-tab";
 
 const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: string }> = {
   showProData: {
@@ -52,7 +53,7 @@ interface AdminClientProps {
   email: string;
 }
 
-type Tab = "admin" | "cta-tests" | "traffic";
+type Tab = "admin" | "cta-tests" | "traffic" | "allstate";
 
 export function AdminClient({ email }: AdminClientProps) {
   const [activeTab, setActiveTab] = useState<Tab>("admin");
@@ -100,6 +101,17 @@ export function AdminClient({ email }: AdminClientProps) {
             <Globe className="size-3.5" />
             Traffic Sources
           </button>
+          <button
+            onClick={() => setActiveTab("allstate")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === "allstate"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Building2 className="size-3.5" />
+            Allstate
+          </button>
         </div>
       </header>
 
@@ -111,8 +123,10 @@ export function AdminClient({ email }: AdminClientProps) {
           </div>
         ) : activeTab === "cta-tests" ? (
           <CTATestsTab />
-        ) : (
+        ) : activeTab === "traffic" ? (
           <TrafficSourcesTab />
+        ) : (
+          <AllstateTab />
         )}
       </div>
     </div>
