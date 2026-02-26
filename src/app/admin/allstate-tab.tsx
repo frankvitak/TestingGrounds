@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import { BarChart3, Loader2, Building2 } from "lucide-react";
+import { BarChart3, Loader2, Building2, TrendingUp, Users, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-// ─── Go-live marker: Feb 25 2026 at noon ─────────────────────────────
-const GO_LIVE = "2026-02-25T12:00:00";
+// ─── Key timestamps (EST = UTC-5, Feb is EST not EDT) ────────────────
+// Start: Feb 25, 2026 12:00 PM EST = 17:00 UTC
+const START_UTC = "2026-02-25T17:00:00";
+// Autochecked: Feb 26, 2026 10:00 AM EST = 15:00 UTC
+const AUTOCHECKED_UTC = "2026-02-26T15:00:00";
 const FROM_DATE = "2026-02-25";
 
 type TimeUnit = "hour" | "day";
@@ -53,7 +56,12 @@ export function AllstateTab() {
         return res.json() as Promise<AllstateResponse>;
       })
       .then((json) => {
-        const series = json.series || [];
+        const rawSeries = json.series || [];
+
+        // Filter out hours before start time (noon EST on Feb 25)
+        const series = unit === "hour"
+          ? rawSeries.filter((d) => d >= START_UTC)
+          : rawSeries;
 
         const toSD = (buckets: Record<string, number>): SeriesData => {
           const values = series.map((d) => buckets[d] ?? 0);
@@ -73,7 +81,9 @@ export function AllstateTab() {
   const hasData = withWidget !== null && withoutWidget !== null;
   const totalAll = (withWidget?.total ?? 0) + (withoutWidget?.total ?? 0);
   const widgetTotal = withWidget?.total ?? 0;
+  const noWidgetTotal = withoutWidget?.total ?? 0;
   const widgetPct = totalAll > 0 ? ((widgetTotal / totalAll) * 100).toFixed(1) : "0.0";
+  const noWidgetPct = totalAll > 0 ? ((noWidgetTotal / totalAll) * 100).toFixed(1) : "0.0";
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -113,50 +123,77 @@ export function AllstateTab() {
 
       {/* Content */}
       <div className="px-6 py-6 space-y-6">
-        <div>
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Building2 className="size-5 text-primary" />
-            Allstate Widget — Success Page
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            Since Feb 25, 2026 · {countType === "unique" ? "Unique users" : "Total events"}
-          </p>
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-xl font-bold flex items-center gap-2.5">
+              <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                <Building2 className="size-4.5 text-primary" />
+              </div>
+              Allstate Widget Performance
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1.5 ml-[42px]">
+              Lead Sales Success Page · Since Feb 25, 2026 12:00 PM EST
+            </p>
+          </div>
+          {hasData && (
+            <div className="text-right">
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
+                {countType === "unique" ? "Unique Users" : "Total Events"}
+              </p>
+            </div>
+          )}
         </div>
 
         {/* KPI cards */}
         {hasData && (
-          <div className="grid grid-cols-3 gap-3">
-            <KpiCard label="Total Success Page" value={totalAll} sub="All visitors" />
+          <div className="grid grid-cols-3 gap-4">
             <KpiCard
+              icon={<Users className="size-4" />}
+              label="Total Visitors"
+              value={totalAll}
+              sub="Success page views"
+              color="slate"
+            />
+            <KpiCard
+              icon={<Eye className="size-4" />}
               label="Widget Auto-Opened"
               value={widgetTotal}
-              sub={`${widgetPct}% of total`}
+              sub={`${widgetPct}% of visitors`}
+              color="blue"
               highlight
             />
             <KpiCard
+              icon={<TrendingUp className="size-4" />}
               label="No Widget"
-              value={withoutWidget?.total ?? 0}
-              sub={`${totalAll > 0 ? (((withoutWidget?.total ?? 0) / totalAll) * 100).toFixed(1) : "0.0"}% of total`}
+              value={noWidgetTotal}
+              sub={`${noWidgetPct}% of visitors`}
+              color="gray"
             />
           </div>
         )}
 
         {/* States */}
         {!hasData && !loading && !error && (
-          <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-            Click <strong>Load Data</strong> to fetch widget performance data
+          <div className="rounded-xl border-2 border-dashed p-12 text-center">
+            <div className="size-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-3">
+              <BarChart3 className="size-5 text-muted-foreground" />
+            </div>
+            <p className="text-sm font-medium text-muted-foreground">No data loaded</p>
+            <p className="text-xs text-muted-foreground mt-1">Click <strong>Load Data</strong> to fetch widget performance metrics</p>
           </div>
         )}
         {loading && (
-          <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
-            <Loader2 className="size-4 animate-spin" />
-            Loading Mixpanel data…
+          <div className="rounded-xl border-2 border-dashed p-12 text-center">
+            <Loader2 className="size-6 animate-spin text-primary mx-auto mb-3" />
+            <p className="text-sm font-medium text-muted-foreground">Fetching data from Mixpanel…</p>
           </div>
         )}
         {error && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
-            <p>Failed to load: {error}</p>
-            <Button size="sm" variant="outline" onClick={() => fetchData()} className="mt-2">Retry</Button>
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+            <p className="text-sm font-medium text-destructive">Failed to load data</p>
+            <p className="text-xs text-destructive/70 mt-1">{error}</p>
+            <Button size="sm" variant="outline" onClick={() => fetchData()} className="mt-3">Retry</Button>
           </div>
         )}
 
@@ -203,12 +240,39 @@ function ToggleGroup<T extends string>({
 }
 
 // ─── KPI Card ───────────────────────────────────────────────────────
-function KpiCard({ label, value, sub, highlight }: { label: string; value: number; sub: string; highlight?: boolean }) {
+function KpiCard({
+  icon,
+  label,
+  value,
+  sub,
+  color,
+  highlight,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  sub: string;
+  color: "blue" | "slate" | "gray";
+  highlight?: boolean;
+}) {
+  const colorClasses = {
+    blue: highlight
+      ? "border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10"
+      : "border-blue-200",
+    slate: "",
+    gray: "",
+  };
+
   return (
-    <div className={`rounded-lg border p-4 text-center ${highlight ? "border-primary/40 bg-primary/5" : ""}`}>
-      <p className={`text-2xl font-bold tabular-nums ${highlight ? "text-primary" : ""}`}>{value.toLocaleString()}</p>
-      <p className="text-xs font-medium text-muted-foreground mt-1">{label}</p>
-      <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>
+    <div className={`rounded-xl border p-5 ${colorClasses[color]}`}>
+      <div className="flex items-center gap-2 mb-3">
+        <span className={highlight ? "text-primary" : "text-muted-foreground"}>{icon}</span>
+        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
+      </div>
+      <p className={`text-3xl font-bold tabular-nums ${highlight ? "text-primary" : ""}`}>
+        {value.toLocaleString()}
+      </p>
+      <p className="text-xs text-muted-foreground mt-1">{sub}</p>
     </div>
   );
 }
@@ -245,31 +309,38 @@ function OverlayChart({
   const widgetValues = allDates.map((d) => widgetMap.get(d) ?? 0);
   const noWidgetValues = allDates.map((d) => noWidgetMap.get(d) ?? 0);
 
-  const W = 640;
-  const H = 220;
-  const PAD_L = 40;
-  const PAD_R = 12;
-  const PAD_T = 16;
-  const PAD_B = 38;
+  const W = 660;
+  const H = 240;
+  const PAD_L = 44;
+  const PAD_R = 16;
+  const PAD_T = 20;
+  const PAD_B = 40;
   const chartW = W - PAD_L - PAD_R;
   const chartH = H - PAD_T - PAD_B;
   const maxVal = Math.max(1, ...widgetValues, ...noWidgetValues);
   const total = allDates.length;
 
-  const goLiveIdx = useMemo(() => {
-    if (unit === "hour") return allDates.findIndex((s) => s >= GO_LIVE);
-    return allDates.findIndex((s) => s >= "2026-02-25");
+  // Autochecked marker at 10am EST Feb 26
+  const autocheckedIdx = useMemo(() => {
+    if (unit === "hour") return allDates.findIndex((s) => s >= AUTOCHECKED_UTC);
+    // Daily: mark Feb 26
+    return allDates.findIndex((s) => s >= "2026-02-26");
   }, [allDates, unit]);
 
-  const goLiveX = goLiveIdx >= 0
-    ? PAD_L + (total === 1 ? chartW / 2 : (goLiveIdx / (total - 1)) * chartW)
+  const autocheckedX = autocheckedIdx >= 0 && total > 1
+    ? PAD_L + (autocheckedIdx / (total - 1)) * chartW
     : null;
 
   const formatLabel = (s: string) => {
     if (unit === "hour") {
+      // Convert UTC to EST (UTC-5)
       const d = new Date(s);
       if (isNaN(d.getTime())) return s.slice(5);
-      return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:00`;
+      const est = new Date(d.getTime() - 5 * 60 * 60 * 1000);
+      const h = est.getUTCHours();
+      const ampm = h >= 12 ? "p" : "a";
+      const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+      return `${est.getUTCMonth() + 1}/${est.getUTCDate()} ${h12}${ampm}`;
     }
     return s.slice(5);
   };
@@ -281,80 +352,131 @@ function OverlayChart({
       return `${x},${y}`;
     }).join(" ");
 
+  // Area fill path (line + close along bottom)
+  const makeAreaPath = (vals: number[]) => {
+    if (vals.length === 0) return "";
+    const linePoints = vals.map((v, i) => {
+      const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
+      const y = PAD_T + chartH * (1 - v / maxVal);
+      return `${x},${y}`;
+    });
+    const firstX = PAD_L + (total === 1 ? chartW / 2 : 0);
+    const lastX = PAD_L + (total === 1 ? chartW / 2 : chartW);
+    const bottom = PAD_T + chartH;
+    return `M${firstX},${bottom} L${linePoints.join(" L")} L${lastX},${bottom} Z`;
+  };
+
   const lines = [
-    { label: "Widget Auto-Opened", color: "#2563eb", values: widgetValues, total: withWidget.total },
-    { label: "No Widget (organic)", color: "#94a3b8", values: noWidgetValues, total: withoutWidget.total },
+    { label: "Widget Auto-Opened", color: "#2563eb", fillOpacity: 0.08, values: widgetValues, total: withWidget.total },
+    { label: "No Widget", color: "#94a3b8", fillOpacity: 0.05, values: noWidgetValues, total: withoutWidget.total },
   ];
 
   return (
-    <div className="rounded-lg border p-4">
-      <div className="flex items-center justify-between mb-3">
+    <div className="rounded-xl border bg-card p-5">
+      <div className="flex items-center justify-between mb-4">
         <div>
-          <h4 className="text-sm font-semibold">Success Page Traffic — Widget vs No Widget</h4>
-          <p className="text-xs text-muted-foreground">{unit === "hour" ? "Hourly" : "Daily"} breakdown since go-live</p>
+          <h4 className="text-sm font-bold">Widget vs No Widget</h4>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {unit === "hour" ? "Hourly" : "Daily"} traffic since launch
+          </p>
         </div>
-        <button onClick={onRefresh} className="text-[10px] text-muted-foreground hover:text-foreground transition-colors">
+        <button onClick={onRefresh} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
           ↻ Refresh
         </button>
       </div>
 
-      <div className="flex gap-4">
+      <div className="flex gap-5">
         <div className="flex-1 min-w-0 overflow-x-auto">
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+            {/* Y grid */}
             {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
               const y = PAD_T + chartH * (1 - pct);
               const val = Math.round(maxVal * pct);
               return (
                 <g key={pct}>
-                  <line x1={PAD_L} x2={W - PAD_R} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.08} />
-                  <text x={PAD_L - 6} y={y + 3} textAnchor="end" className="fill-muted-foreground" fontSize={9}>{val}</text>
+                  <line x1={PAD_L} x2={W - PAD_R} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.06} />
+                  <text x={PAD_L - 8} y={y + 3} textAnchor="end" className="fill-muted-foreground" fontSize={9}>{val}</text>
                 </g>
               );
             })}
 
-            {goLiveX !== null && (
+            {/* Autochecked marker */}
+            {autocheckedX !== null && (
               <g>
-                <line x1={goLiveX} x2={goLiveX} y1={PAD_T} y2={PAD_T + chartH} stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="4 3" />
-                <text x={goLiveX + 4} y={PAD_T + 10} fontSize={7} className="fill-amber-500" fontWeight={600}>GO LIVE</text>
+                <line
+                  x1={autocheckedX} x2={autocheckedX}
+                  y1={PAD_T} y2={PAD_T + chartH}
+                  stroke="#8b5cf6" strokeWidth={1.5} strokeDasharray="5 3"
+                />
+                <rect x={autocheckedX - 1} y={PAD_T - 2} width={68} height={14} rx={3} fill="#8b5cf6" fillOpacity={0.12} />
+                <text x={autocheckedX + 4} y={PAD_T + 8} fontSize={8} fill="#8b5cf6" fontWeight={600}>
+                  Autochecked
+                </text>
               </g>
             )}
 
+            {/* X labels */}
             {allDates.map((d, i) => {
-              const labelCount = unit === "hour" ? 8 : 7;
+              const labelCount = unit === "hour" ? 10 : 7;
               const step = Math.max(1, Math.floor(total / labelCount));
               if (i % step !== 0 && i !== total - 1) return null;
               const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
               return (
-                <text key={d} x={x} y={H - 6} textAnchor="middle" className="fill-muted-foreground" fontSize={7}>
+                <text key={d} x={x} y={H - 8} textAnchor="middle" className="fill-muted-foreground" fontSize={8}>
                   {formatLabel(d)}
                 </text>
               );
             })}
 
+            {/* Area fills */}
+            {lines.map((line) => (
+              <path
+                key={`area-${line.label}`}
+                d={makeAreaPath(line.values)}
+                fill={line.color}
+                fillOpacity={line.fillOpacity}
+              />
+            ))}
+
+            {/* Lines */}
             {lines.map((line) => (
               <g key={line.label}>
-                <polyline points={makePath(line.values)} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" />
-                {total <= 100 && line.values.map((v, i) => {
+                <polyline
+                  points={makePath(line.values)}
+                  fill="none"
+                  stroke={line.color}
+                  strokeWidth={2.5}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+                {total <= 80 && line.values.map((v, i) => {
                   const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
                   const y = PAD_T + chartH * (1 - v / maxVal);
-                  return <circle key={i} cx={x} cy={y} r={total > 50 ? 1.5 : 2.5} fill={line.color} />;
+                  return (
+                    <circle
+                      key={i} cx={x} cy={y}
+                      r={total > 40 ? 2 : 3}
+                      fill="white" stroke={line.color} strokeWidth={1.5}
+                    />
+                  );
                 })}
               </g>
             ))}
           </svg>
         </div>
 
-        <div className="shrink-0 w-40 space-y-4 pt-2">
+        {/* Legend */}
+        <div className="shrink-0 w-44 space-y-5 pt-3">
           {lines.map((line) => (
-            <div key={line.label} className="flex items-start gap-2">
-              <span className="size-2.5 rounded-full mt-1 shrink-0" style={{ backgroundColor: line.color }} />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold leading-tight">{line.label}</p>
-                <p className="text-lg font-bold tabular-nums">{line.total.toLocaleString()}</p>
-                <p className="text-[10px] text-muted-foreground">
-                  {allDates.length > 0 ? (line.total / allDates.length).toFixed(1) : "0"} avg/{unit === "hour" ? "hr" : "day"}
-                </p>
+            <div key={line.label}>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: line.color }} />
+                <p className="text-xs font-semibold">{line.label}</p>
               </div>
+              <p className="text-2xl font-bold tabular-nums ml-[18px]">{line.total.toLocaleString()}</p>
+              <p className="text-[11px] text-muted-foreground ml-[18px]">
+                {allDates.length > 0 ? (line.total / allDates.length).toFixed(1) : "0"} avg/{unit === "hour" ? "hr" : "day"}
+              </p>
             </div>
           ))}
         </div>
