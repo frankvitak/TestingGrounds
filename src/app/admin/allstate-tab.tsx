@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import { BarChart3, Loader2, Building2, TrendingUp, Users, Eye } from "lucide-react";
+import { BarChart3, Loader2, TrendingUp, Users, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // ─── Key timestamps (EST = UTC-5, Feb is EST not EDT) ────────────────
@@ -124,24 +124,22 @@ export function AllstateTab() {
       {/* Content */}
       <div className="px-6 py-6 space-y-6">
         {/* Header */}
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="text-xl font-bold flex items-center gap-2.5">
-              <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Building2 className="size-4.5 text-primary" />
-              </div>
-              Allstate Widget Performance
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1.5 ml-[42px]">
-              Lead Sales Success Page · Since Feb 25, 2026 12:00 PM EST
-            </p>
-          </div>
-          {hasData && (
-            <div className="text-right">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
-                {countType === "unique" ? "Unique Users" : "Total Events"}
+        <div className="rounded-xl bg-[#00205b] p-5 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/allstate-logo-white.png" alt="Allstate" className="h-7 w-auto" />
+            <div className="h-6 w-px bg-white/20" />
+            <div>
+              <h3 className="text-white font-bold text-base">Widget Performance</h3>
+              <p className="text-white/60 text-xs mt-0.5">
+                Lead Sales Success Page · Since Feb 25, 2026 12:00 PM EST
               </p>
             </div>
+          </div>
+          {hasData && (
+            <span className="text-[10px] text-white/50 uppercase tracking-wider font-medium">
+              {countType === "unique" ? "Unique Users" : "Total Events"}
+            </span>
           )}
         </div>
 
