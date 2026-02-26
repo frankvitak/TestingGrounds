@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Uses the Mixpanel raw Export API (data.mixpanel.com) instead of the
- * Segmentation API. The Export API has concurrent-request limits but no
- * hourly cap, so it won't 429 after a handful of queries.
- *
- * Streams JSONL, aggregates server-side into the same shape the
- * segmentation API would return (series + values by property).
+ * Uses the same Mixpanel Segmentation API as the CTA clicks route.
+ * Caches responses for 10 minutes to avoid the 60 queries/hour project limit.
  */
+
+const cache = new Map<string, { data: unknown; expires: number }>();
+const CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+
 export async function GET(req: NextRequest) {
   const secret = process.env.MIXPANEL_API_SECRET;
   const username = process.env.MIXPANEL_SERVICE_ACCOUNT;
-  const projectId = process.env.MIXPANEL_PROJECT_ID;
   if (!secret || !username) {
     return NextResponse.json(
       { error: "MIXPANEL_SERVICE_ACCOUNT or MIXPANEL_API_SECRET not configured" },
@@ -31,12 +30,19 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Build Export API URL
-  const url = new URL("https://data.mixpanel.com/api/2.0/export");
-  if (projectId) url.searchParams.set("project_id", projectId);
+  // Check cache
+  const cacheKey = `${from}|${to}|${on}`;
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) {
+    return NextResponse.json(cached.data);
+  }
+
+  const url = new URL("https://mixpanel.com/api/2.0/segmentation");
+  url.searchParams.set("project_id", process.env.MIXPANEL_PROJECT_ID || "");
+  url.searchParams.set("event", "Page View");
   url.searchParams.set("from_date", from);
   url.searchParams.set("to_date", to);
-  url.searchParams.set("event", '["Page View"]');
+  url.searchParams.set("on", `properties["${on}"]`);
 
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 
@@ -47,42 +53,15 @@ export async function GET(req: NextRequest) {
   if (!res.ok) {
     const text = await res.text();
     return NextResponse.json(
-      { error: "Mixpanel Export API error", detail: text },
+      { error: "Mixpanel API error", detail: text },
       { status: res.status }
     );
   }
 
-  const text = await res.text();
+  const data = await res.json();
 
-  // Export API returns newline-delimited JSON (one event per line)
-  // Aggregate into: { series: string[], values: { [segmentValue]: { [date]: count } } }
-  const values: Record<string, Record<string, number>> = {};
-  const dateSet = new Set<string>();
+  // Cache the result
+  cache.set(cacheKey, { data, expires: Date.now() + CACHE_TTL });
 
-  const lines = text.split("\n").filter(Boolean);
-  for (const line of lines) {
-    try {
-      const evt = JSON.parse(line);
-      const props = evt.properties || {};
-
-      // Extract the date from the event timestamp
-      const ts = props.time;
-      const date = ts
-        ? new Date(ts * 1000).toISOString().slice(0, 10)
-        : null;
-      if (!date) continue;
-
-      const segmentValue = String(props[on] ?? "");
-      dateSet.add(date);
-
-      if (!values[segmentValue]) values[segmentValue] = {};
-      values[segmentValue][date] = (values[segmentValue][date] ?? 0) + 1;
-    } catch {
-      // Skip malformed lines
-    }
-  }
-
-  const series = [...dateSet].sort();
-
-  return NextResponse.json({ data: { series, values } });
+  return NextResponse.json(data);
 }
