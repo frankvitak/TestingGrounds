@@ -47,7 +47,7 @@ function main() {
     to_date: "${to}",
     event_selectors: [{
       event: "Page View",
-      selector: '"my.caredge.com/success" in properties["$current_url"]'
+      selector: 'properties["Name"] == "Lead Sales Success Page"'
     }]
   });
 
