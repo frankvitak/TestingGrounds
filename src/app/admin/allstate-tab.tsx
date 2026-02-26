@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback } from "react";
 import { BarChart3, Loader2, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-// ─── Go-live marker: Feb 25 2025 at noon ─────────────────────────────
+// ─── Go-live marker: Feb 25 2026 at noon ─────────────────────────────
 const GO_LIVE = "2026-02-25T12:00:00";
 const FROM_DATE = "2026-02-25";
 
