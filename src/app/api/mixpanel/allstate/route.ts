@@ -65,9 +65,9 @@ async function segmentationQuery(
     headers: { Authorization: `Basic ${auth}` },
   });
 
-  // Retry once after 2s on rate limit
+  // Retry once after 10s on rate limit
   if (res.status === 429) {
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 10000));
     res = await fetch(url.toString(), {
       headers: { Authorization: `Basic ${auth}` },
     });
