@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("to_date", to);
   url.searchParams.set("unit", unit);
   url.searchParams.set("type", type);
-  url.searchParams.set("on", 'properties["Current URL"]');
+  url.searchParams.set("on", 'properties["$current_url"]');
   url.searchParams.set("where", 'properties["Name"] == "Lead Sales Success Page"');
 
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
