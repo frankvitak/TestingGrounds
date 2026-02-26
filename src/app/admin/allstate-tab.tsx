@@ -60,12 +60,14 @@ export function AllstateTab() {
       .then((json) => {
         const rawSeries = json.series || [];
 
-        // Filter to start at noon EST on Feb 25
-        // Normalize comparison to handle both "T" and space delimiters
+        // Filter: start at noon EST on Feb 25, end at today
         const startNorm = START_EST.replace("T", " ");
-        const series = unit === "hour"
-          ? rawSeries.filter((d) => d.replace("T", " ") >= startNorm)
-          : rawSeries;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const series = rawSeries.filter((d) => {
+          const norm = d.replace("T", " ");
+          if (unit === "hour") return norm >= startNorm && norm.slice(0, 10) <= todayStr;
+          return norm.slice(0, 10) <= todayStr;
+        });
 
         const toSD = (buckets: Record<string, number>): SeriesData => {
           const values = series.map((d) => buckets[d] ?? 0);
@@ -561,9 +563,12 @@ function SingleMetricChart({
       .then((json) => {
         const rawSeries = json.series || [];
         const startNorm = START_EST.replace("T", " ");
-        const series = unit === "hour"
-          ? rawSeries.filter((d) => d.replace("T", " ") >= startNorm)
-          : rawSeries;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const series = rawSeries.filter((d) => {
+          const norm = d.replace("T", " ");
+          if (unit === "hour") return norm >= startNorm && norm.slice(0, 10) <= todayStr;
+          return norm.slice(0, 10) <= todayStr;
+        });
         const values = series.map((d) => json.values[d] ?? 0);
         setData({ series, values, total: values.reduce((a, b) => a + b, 0) });
         setLoading(false);
