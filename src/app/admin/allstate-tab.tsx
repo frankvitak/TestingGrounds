@@ -149,9 +149,9 @@ export function AllstateTab() {
           )}
         </div>
 
-        {/* KPI cards */}
+        {/* KPI cards + donut */}
         {hasData && (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-4 items-stretch">
             <KpiCard
               icon={<Users className="size-4" />}
               label="Total Visitors"
@@ -173,6 +173,12 @@ export function AllstateTab() {
               value={noWidgetTotal}
               sub={`${noWidgetPct}% of visitors`}
               color="gray"
+            />
+            <DonutChart
+              widgetTotal={widgetTotal}
+              noWidgetTotal={noWidgetTotal}
+              widgetPct={parseFloat(widgetPct)}
+              noWidgetPct={parseFloat(noWidgetPct)}
             />
           </div>
         )}
@@ -289,6 +295,70 @@ function KpiCard({
         {value.toLocaleString()}
       </p>
       <p className="text-xs text-muted-foreground mt-1">{sub}</p>
+    </div>
+  );
+}
+
+// ─── Donut Chart ───────────────────────────────────────────────────
+function DonutChart({
+  widgetTotal,
+  noWidgetTotal,
+  widgetPct,
+  noWidgetPct,
+}: {
+  widgetTotal: number;
+  noWidgetTotal: number;
+  widgetPct: number;
+  noWidgetPct: number;
+}) {
+  const size = 140;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = 50;
+  const strokeWidth = 20;
+  const circumference = 2 * Math.PI * r;
+
+  const total = widgetTotal + noWidgetTotal;
+  const widgetFrac = total > 0 ? widgetTotal / total : 0;
+  const widgetArc = circumference * widgetFrac;
+  const noWidgetArc = circumference - widgetArc;
+
+  return (
+    <div className="rounded-xl border p-4 flex flex-col items-center justify-center min-w-[160px]">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        {/* No Widget arc (gray) */}
+        <circle
+          cx={cx} cy={cy} r={r}
+          fill="none" stroke="#e2e8f0" strokeWidth={strokeWidth}
+          strokeDasharray={`${noWidgetArc} ${circumference}`}
+          strokeDashoffset={-widgetArc}
+          transform={`rotate(-90 ${cx} ${cy})`}
+          strokeLinecap="round"
+        />
+        {/* Widget arc (blue) */}
+        <circle
+          cx={cx} cy={cy} r={r}
+          fill="none" stroke="#2563eb" strokeWidth={strokeWidth}
+          strokeDasharray={`${widgetArc} ${circumference}`}
+          transform={`rotate(-90 ${cx} ${cy})`}
+          strokeLinecap="round"
+        />
+        {/* Center text */}
+        <text x={cx} y={cy - 4} textAnchor="middle" className="fill-foreground" fontSize={18} fontWeight={700}>
+          {widgetPct.toFixed(0)}%
+        </text>
+        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" fontSize={9}>
+          auto-opened
+        </text>
+      </svg>
+      <div className="flex gap-3 mt-1 text-[10px]">
+        <span className="flex items-center gap-1">
+          <span className="size-2 rounded-full bg-[#2563eb]" /> Widget ({widgetPct.toFixed(1)}%)
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="size-2 rounded-full bg-[#e2e8f0]" /> None ({noWidgetPct.toFixed(1)}%)
+        </span>
+      </div>
     </div>
   );
 }
