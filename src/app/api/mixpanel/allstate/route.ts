@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const maxDuration = 30; // seconds — Export API can be slow for large date ranges
+
 /**
  * Uses Mixpanel's Export API (data.mixpanel.com) which streams raw events as JSONL.
  * It has concurrent-request limits (5 at a time) but no hourly query cap,
@@ -47,6 +49,8 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("from_date", from);
   url.searchParams.set("to_date", to);
   url.searchParams.set("event", JSON.stringify([event]));
+  // Critical: filter server-side so we only stream success page events, not ALL page views
+  url.searchParams.set("where", 'properties["Name"] == "Lead Sales Success Page"');
 
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 
@@ -83,10 +87,6 @@ export async function GET(req: NextRequest) {
     }
     const props = parsed.properties;
     if (!props) continue;
-
-    // Filter: only "Lead Sales Success Page"
-    const name = props["Name"] || props["$name"] || props["name"];
-    if (name !== "Lead Sales Success Page") continue;
 
     const currentUrl = String(props["Current URL"] || props["$current_url"] || "");
     const isWidget = currentUrl.includes("all_state=true");
