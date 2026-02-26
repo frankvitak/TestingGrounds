@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import { BarChart3, Loader2, TrendingUp, Users, Eye } from "lucide-react";
+import { BarChart3, Loader2, TrendingUp, Users, Eye, MousePointerClick } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // ─── Key timestamps ──────────────────────────────────────────────────
@@ -209,6 +209,18 @@ export function AllstateTab() {
             onRefresh={() => fetchData()}
           />
         )}
+
+        {/* Ad Clicks chart — independent data loading */}
+        <SingleMetricChart
+          title="Ad Click-throughs"
+          description="Users who didn't select Allstate during referral, then clicked the ad on success page"
+          icon={<MousePointerClick className="size-5 text-primary" />}
+          color="#16a34a"
+          where='properties["Location"] == "Success Page" and properties["Name"] == "Allstate"'
+          event="Click"
+          unit={unit}
+          countType={countType}
+        />
       </div>
     </div>
   );
@@ -495,6 +507,233 @@ function OverlayChart({
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── Single Metric Chart (reusable for ad clicks, etc.) ────────────
+interface QueryResponse {
+  series: string[];
+  values: Record<string, number>;
+}
+
+function SingleMetricChart({
+  title,
+  description,
+  icon,
+  color,
+  where,
+  event,
+  unit,
+  countType,
+}: {
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  color: string;
+  where: string;
+  event: string;
+  unit: TimeUnit;
+  countType: CountType;
+}) {
+  const [data, setData] = useState<SeriesData | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchData = useCallback((forceRefresh = false) => {
+    setLoading(true);
+    setError(null);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const to = tomorrow.toISOString().slice(0, 10);
+
+    const params = new URLSearchParams({
+      from: FROM_DATE,
+      to,
+      event,
+      where,
+      unit,
+      type: countType,
+    });
+    if (forceRefresh) params.set("refresh", "1");
+
+    fetch(`/api/mixpanel/query?${params}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`API error ${res.status}`);
+        return res.json() as Promise<QueryResponse>;
+      })
+      .then((json) => {
+        const rawSeries = json.series || [];
+        const startNorm = START_EST.replace("T", " ");
+        const series = unit === "hour"
+          ? rawSeries.filter((d) => d.replace("T", " ") >= startNorm)
+          : rawSeries;
+        const values = series.map((d) => json.values[d] ?? 0);
+        setData({ series, values, total: values.reduce((a, b) => a + b, 0) });
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err.message);
+        setLoading(false);
+      });
+  }, [event, where, unit, countType]);
+
+  const formatLabel = (s: string) => {
+    if (unit === "hour") {
+      const match = s.match(/(\d{4})-(\d{2})-(\d{2})[\sT](\d{2})/);
+      if (!match) return s.slice(5);
+      const month = parseInt(match[2], 10);
+      const day = parseInt(match[3], 10);
+      const h = parseInt(match[4], 10);
+      const ampm = h >= 12 ? "p" : "a";
+      const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+      return `${month}/${day} ${h12}${ampm}`;
+    }
+    return s.slice(5);
+  };
+
+  // Chart dimensions (same as OverlayChart)
+  const W = 660;
+  const H = 200;
+  const PAD_L = 44;
+  const PAD_R = 16;
+  const PAD_T = 20;
+  const PAD_B = 40;
+  const chartW = W - PAD_L - PAD_R;
+  const chartH = H - PAD_T - PAD_B;
+
+  return (
+    <div className="rounded-xl border bg-card p-5">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          {icon}
+          <div>
+            <h4 className="text-sm font-bold">{title}</h4>
+            <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {data && (
+            <button
+              onClick={() => fetchData(true)}
+              disabled={loading}
+              className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
+            >
+              Force Refresh
+            </button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
+            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
+            {data ? "Reload" : "Load Data"}
+          </Button>
+        </div>
+      </div>
+
+      {loading && !data && (
+        <div className="rounded-lg border-2 border-dashed p-8 text-center">
+          <Loader2 className="size-5 animate-spin text-primary mx-auto mb-2" />
+          <p className="text-sm text-muted-foreground">Fetching data…</p>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center">
+          <p className="text-sm text-destructive">{error}</p>
+          <Button size="sm" variant="outline" onClick={() => fetchData()} className="mt-2">Retry</Button>
+        </div>
+      )}
+
+      {!data && !loading && !error && (
+        <div className="rounded-lg border-2 border-dashed p-8 text-center text-sm text-muted-foreground">
+          Click <strong>Load Data</strong> to fetch this metric
+        </div>
+      )}
+
+      {data && !error && (() => {
+        const total = data.series.length;
+        const maxVal = Math.max(1, ...data.values);
+
+        const makePath = (vals: number[]) =>
+          vals.map((v, i) => {
+            const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
+            const y = PAD_T + chartH * (1 - v / maxVal);
+            return `${x},${y}`;
+          }).join(" ");
+
+        const makeAreaPath = (vals: number[]) => {
+          if (vals.length === 0) return "";
+          const linePoints = vals.map((v, i) => {
+            const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
+            const y = PAD_T + chartH * (1 - v / maxVal);
+            return `${x},${y}`;
+          });
+          const firstX = PAD_L + (total === 1 ? chartW / 2 : 0);
+          const lastX = PAD_L + (total === 1 ? chartW / 2 : chartW);
+          const bottom = PAD_T + chartH;
+          return `M${firstX},${bottom} L${linePoints.join(" L")} L${lastX},${bottom} Z`;
+        };
+
+        return (
+          <div className="flex gap-5">
+            <div className="flex-1 min-w-0 overflow-x-auto">
+              <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+                {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
+                  const y = PAD_T + chartH * (1 - pct);
+                  const val = Math.round(maxVal * pct);
+                  return (
+                    <g key={pct}>
+                      <line x1={PAD_L} x2={W - PAD_R} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.06} />
+                      <text x={PAD_L - 8} y={y + 3} textAnchor="end" className="fill-muted-foreground" fontSize={9}>{val}</text>
+                    </g>
+                  );
+                })}
+
+                {data.series.map((d, i) => {
+                  const labelCount = unit === "hour" ? 10 : 7;
+                  const step = Math.max(1, Math.floor(total / labelCount));
+                  if (i % step !== 0 && i !== total - 1) return null;
+                  const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
+                  return (
+                    <text key={d} x={x} y={H - 8} textAnchor="middle" className="fill-muted-foreground" fontSize={8}>
+                      {formatLabel(d)}
+                    </text>
+                  );
+                })}
+
+                <path d={makeAreaPath(data.values)} fill={color} fillOpacity={0.08} />
+                <polyline
+                  points={makePath(data.values)}
+                  fill="none" stroke={color} strokeWidth={2.5}
+                  strokeLinejoin="round" strokeLinecap="round"
+                />
+                {total <= 80 && data.values.map((v, i) => {
+                  const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
+                  const y = PAD_T + chartH * (1 - v / maxVal);
+                  return (
+                    <g key={i}>
+                      <circle cx={x} cy={y} r={total > 40 ? 2 : 3} fill="white" stroke={color} strokeWidth={1.5} />
+                      <circle cx={x} cy={y} r={8} fill="transparent" className="cursor-pointer">
+                        <title>{`${formatLabel(data.series[i])}: ${v}`}</title>
+                      </circle>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            <div className="shrink-0 w-44 pt-3">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                <p className="text-xs font-semibold">{title}</p>
+              </div>
+              <p className="text-2xl font-bold tabular-nums ml-[18px]">{data.total.toLocaleString()}</p>
+              <p className="text-[11px] text-muted-foreground ml-[18px]">
+                {total > 0 ? (data.total / total).toFixed(1) : "0"} avg/{unit === "hour" ? "hr" : "day"}
+              </p>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
