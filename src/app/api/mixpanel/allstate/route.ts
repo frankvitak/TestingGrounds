@@ -106,9 +106,9 @@ export async function GET(req: NextRequest) {
   }
 
   const forceRefresh = params.get("refresh") === "1";
-  const cacheKey = `allstate-v2|${from}|${to}|${unit}|${type}`;
+  const resultCacheKey = `allstate-v3|${from}|${to}|${unit}|${type}`;
   if (!forceRefresh) {
-    const cached = await getCache(cacheKey);
+    const cached = await getCache(resultCacheKey);
     if (cached) {
       return NextResponse.json(cached);
     }
@@ -121,10 +121,21 @@ export async function GET(req: NextRequest) {
   const widgetWhere = 'properties["Name"] == "Lead Sales Success Page" and "all_state=true" in properties["$current_url"]';
 
   try {
-    const [allRes, widgetRes] = await Promise.all([
-      segmentationQuery(auth, projectId, from, to, unit, type, allWhere),
-      segmentationQuery(auth, projectId, from, to, unit, type, widgetWhere),
-    ]);
+    // Cache each sub-query independently so we don't re-fetch on partial failure
+    const allCacheKey = `allstate-sub|all|${from}|${to}|${unit}|${type}`;
+    const widgetCacheKey = `allstate-sub|widget|${from}|${to}|${unit}|${type}`;
+
+    let allRes = !forceRefresh ? await getCache(allCacheKey) as { series: string[]; values: Record<string, number> } | null : null;
+    let widgetRes = !forceRefresh ? await getCache(widgetCacheKey) as { series: string[]; values: Record<string, number> } | null : null;
+
+    if (!allRes) {
+      allRes = await segmentationQuery(auth, projectId, from, to, unit, type, allWhere);
+      await setCache(allCacheKey, allRes);
+    }
+    if (!widgetRes) {
+      widgetRes = await segmentationQuery(auth, projectId, from, to, unit, type, widgetWhere);
+      await setCache(widgetCacheKey, widgetRes);
+    }
 
     const allDates = new Set([...allRes.series, ...widgetRes.series]);
     const series = [...allDates].sort();
@@ -139,7 +150,7 @@ export async function GET(req: NextRequest) {
     }
 
     const data = { series, widget, noWidget };
-    await setCache(cacheKey, data);
+    await setCache(resultCacheKey, data);
 
     return NextResponse.json(data);
   } catch (err) {
