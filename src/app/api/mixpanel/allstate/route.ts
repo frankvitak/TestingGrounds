@@ -1,13 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
+import { promises as fs } from "fs";
+import path from "path";
 
 /**
  * Single Segmentation API query for Allstate dashboard.
  * Filters to Lead Sales Success Page, segments by whether URL has all_state=true.
- * 30-min cache, 1 API call per load.
+ * File-based cache (survives deploys) + in-memory fallback. 30-min TTL.
  */
 
-const cache = new Map<string, { data: unknown; expires: number }>();
 const CACHE_TTL = 30 * 60 * 1000;
+const CACHE_DIR = "/tmp/mixpanel-cache";
+
+// In-memory cache (fast path)
+const memCache = new Map<string, { data: unknown; expires: number }>();
+
+async function getCache(key: string): Promise<unknown | null> {
+  // Check memory first
+  const mem = memCache.get(key);
+  if (mem && mem.expires > Date.now()) return mem.data;
+
+  // Check filesystem
+  try {
+    const filePath = path.join(CACHE_DIR, encodeURIComponent(key) + ".json");
+    const raw = await fs.readFile(filePath, "utf-8");
+    const parsed = JSON.parse(raw);
+    if (parsed.expires > Date.now()) {
+      memCache.set(key, parsed); // warm memory
+      return parsed.data;
+    }
+  } catch {
+    // no cache file
+  }
+  return null;
+}
+
+async function setCache(key: string, data: unknown): Promise<void> {
+  const entry = { data, expires: Date.now() + CACHE_TTL };
+  memCache.set(key, entry);
+
+  try {
+    await fs.mkdir(CACHE_DIR, { recursive: true });
+    const filePath = path.join(CACHE_DIR, encodeURIComponent(key) + ".json");
+    await fs.writeFile(filePath, JSON.stringify(entry));
+  } catch {
+    // filesystem write failed, memory cache still works
+  }
+}
 
 export async function GET(req: NextRequest) {
   const secret = process.env.MIXPANEL_API_SECRET;
@@ -30,9 +68,9 @@ export async function GET(req: NextRequest) {
   }
 
   const cacheKey = `allstate|${from}|${to}|${unit}|${type}`;
-  const cached = cache.get(cacheKey);
-  if (cached && cached.expires > Date.now()) {
-    return NextResponse.json(cached.data);
+  const cached = await getCache(cacheKey);
+  if (cached) {
+    return NextResponse.json(cached);
   }
 
   const url = new URL("https://mixpanel.com/api/2.0/segmentation");
@@ -80,7 +118,7 @@ export async function GET(req: NextRequest) {
   }
 
   const data = { series, widget, noWidget };
-  cache.set(cacheKey, { data, expires: Date.now() + CACHE_TTL });
+  await setCache(cacheKey, data);
 
   return NextResponse.json(data);
 }
