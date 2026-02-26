@@ -4,12 +4,12 @@ import { useState, useMemo, useCallback } from "react";
 import { BarChart3, Loader2, TrendingUp, Users, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-// ─── Key timestamps (EST = UTC-5, Feb is EST not EDT) ────────────────
-// Mixpanel hourly keys use "YYYY-MM-DD HH:MM:SS" (space, not T)
-// Start: Feb 25, 2026 12:00 PM EST = 17:00 UTC
-const START_UTC = "2026-02-25 17:00:00";
-// Autochecked: Feb 26, 2026 10:00 AM EST = 15:00 UTC
-const AUTOCHECKED_UTC = "2026-02-26 15:00:00";
+// ─── Key timestamps ──────────────────────────────────────────────────
+// Mixpanel returns hourly keys in the PROJECT's timezone (US/Eastern),
+// NOT UTC. So noon EST = "2026-02-25 12:00:00" directly.
+const START_EST = "2026-02-25 12:00:00";
+// Autochecked: Feb 26, 2026 10:00 AM EST
+const AUTOCHECKED_EST = "2026-02-26 10:00:00";
 const FROM_DATE = "2026-02-25";
 
 type TimeUnit = "hour" | "day";
@@ -62,9 +62,9 @@ export function AllstateTab() {
       .then((json) => {
         const rawSeries = json.series || [];
 
-        // Filter to start at noon EST (17:00 UTC) on Feb 25
+        // Filter to start at noon EST on Feb 25
         // Normalize comparison to handle both "T" and space delimiters
-        const startNorm = START_UTC.replace("T", " ");
+        const startNorm = START_EST.replace("T", " ");
         const series = unit === "hour"
           ? rawSeries.filter((d) => d.replace("T", " ") >= startNorm)
           : rawSeries;
@@ -326,7 +326,7 @@ function OverlayChart({
 
   // Autochecked marker at 10am EST Feb 26
   const autocheckedIdx = useMemo(() => {
-    if (unit === "hour") return allDates.findIndex((s) => s >= AUTOCHECKED_UTC);
+    if (unit === "hour") return allDates.findIndex((s) => s.replace("T", " ") >= AUTOCHECKED_EST);
     // Daily: mark Feb 26
     return allDates.findIndex((s) => s >= "2026-02-26");
   }, [allDates, unit]);
@@ -337,14 +337,15 @@ function OverlayChart({
 
   const formatLabel = (s: string) => {
     if (unit === "hour") {
-      // Convert UTC to EST (UTC-5)
-      const d = new Date(s.replace(" ", "T") + "Z");
-      if (isNaN(d.getTime())) return s.slice(5);
-      const est = new Date(d.getTime() - 5 * 60 * 60 * 1000);
-      const h = est.getUTCHours();
+      // Timestamps are already in project timezone (EST) — just parse directly
+      const match = s.match(/(\d{4})-(\d{2})-(\d{2})[\sT](\d{2})/);
+      if (!match) return s.slice(5);
+      const month = parseInt(match[2], 10);
+      const day = parseInt(match[3], 10);
+      const h = parseInt(match[4], 10);
       const ampm = h >= 12 ? "p" : "a";
       const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-      return `${est.getUTCMonth() + 1}/${est.getUTCDate()} ${h12}${ampm}`;
+      return `${month}/${day} ${h12}${ampm}`;
     }
     return s.slice(5);
   };
