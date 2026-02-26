@@ -5,10 +5,11 @@ import { BarChart3, Loader2, TrendingUp, Users, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // ─── Key timestamps (EST = UTC-5, Feb is EST not EDT) ────────────────
+// Mixpanel hourly keys use "YYYY-MM-DD HH:MM:SS" (space, not T)
 // Start: Feb 25, 2026 12:00 PM EST = 17:00 UTC
-const START_UTC = "2026-02-25T17:00:00";
+const START_UTC = "2026-02-25 17:00:00";
 // Autochecked: Feb 26, 2026 10:00 AM EST = 15:00 UTC
-const AUTOCHECKED_UTC = "2026-02-26T15:00:00";
+const AUTOCHECKED_UTC = "2026-02-26 15:00:00";
 const FROM_DATE = "2026-02-25";
 
 type TimeUnit = "hour" | "day";
@@ -332,7 +333,7 @@ function OverlayChart({
   const formatLabel = (s: string) => {
     if (unit === "hour") {
       // Convert UTC to EST (UTC-5)
-      const d = new Date(s);
+      const d = new Date(s.replace(" ", "T") + "Z");
       if (isNaN(d.getTime())) return s.slice(5);
       const est = new Date(d.getTime() - 5 * 60 * 60 * 1000);
       const h = est.getUTCHours();
