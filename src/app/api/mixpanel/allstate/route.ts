@@ -10,7 +10,8 @@ import path from "path";
  * File-based cache survives deploys. 30-min TTL.
  */
 
-const CACHE_TTL = 30 * 60 * 1000;
+const CACHE_TTL_DAY = 30 * 60 * 1000;   // 30 min for daily
+const CACHE_TTL_HOUR = 5 * 60 * 1000;   // 5 min for hourly (data changes each hour)
 const CACHE_DIR = "/tmp/mixpanel-cache";
 
 const memCache = new Map<string, { data: unknown; expires: number }>();
@@ -30,8 +31,8 @@ async function getCache(key: string): Promise<unknown | null> {
   return null;
 }
 
-async function setCache(key: string, data: unknown): Promise<void> {
-  const entry = { data, expires: Date.now() + CACHE_TTL };
+async function setCache(key: string, data: unknown, ttl: number = CACHE_TTL_DAY): Promise<void> {
+  const entry = { data, expires: Date.now() + ttl };
   memCache.set(key, entry);
   try {
     await fs.mkdir(CACHE_DIR, { recursive: true });
@@ -106,6 +107,7 @@ export async function GET(req: NextRequest) {
   }
 
   const forceRefresh = params.get("refresh") === "1";
+  const cacheTTL = unit === "hour" ? CACHE_TTL_HOUR : CACHE_TTL_DAY;
   const resultCacheKey = `allstate-v3|${from}|${to}|${unit}|${type}`;
   if (!forceRefresh) {
     const cached = await getCache(resultCacheKey);
@@ -130,11 +132,11 @@ export async function GET(req: NextRequest) {
 
     if (!allRes) {
       allRes = await segmentationQuery(auth, projectId, from, to, unit, type, allWhere);
-      await setCache(allCacheKey, allRes);
+      await setCache(allCacheKey, allRes, cacheTTL);
     }
     if (!widgetRes) {
       widgetRes = await segmentationQuery(auth, projectId, from, to, unit, type, widgetWhere);
-      await setCache(widgetCacheKey, widgetRes);
+      await setCache(widgetCacheKey, widgetRes, cacheTTL);
     }
 
     const allDates = new Set([...allRes.series, ...widgetRes.series]);
@@ -150,7 +152,7 @@ export async function GET(req: NextRequest) {
     }
 
     const data = { series, widget, noWidget };
-    await setCache(resultCacheKey, data);
+    await setCache(resultCacheKey, data, cacheTTL);
 
     return NextResponse.json(data);
   } catch (err) {
