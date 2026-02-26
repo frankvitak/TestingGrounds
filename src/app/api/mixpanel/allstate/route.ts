@@ -3,48 +3,86 @@ import { promises as fs } from "fs";
 import path from "path";
 
 /**
- * Single Segmentation API query for Allstate dashboard.
- * Filters to Lead Sales Success Page, segments by whether URL has all_state=true.
- * File-based cache (survives deploys) + in-memory fallback. 30-min TTL.
+ * Two Segmentation API queries (no `on` — it drops events with undefined $current_url):
+ * 1. All success page views (where Name == "Lead Sales Success Page")
+ * 2. Widget-only (where Name == ... AND $current_url contains all_state=true)
+ * No-widget = total - widget (derived).
+ * File-based cache survives deploys. 30-min TTL.
  */
 
 const CACHE_TTL = 30 * 60 * 1000;
 const CACHE_DIR = "/tmp/mixpanel-cache";
 
-// In-memory cache (fast path)
 const memCache = new Map<string, { data: unknown; expires: number }>();
 
 async function getCache(key: string): Promise<unknown | null> {
-  // Check memory first
   const mem = memCache.get(key);
   if (mem && mem.expires > Date.now()) return mem.data;
-
-  // Check filesystem
   try {
     const filePath = path.join(CACHE_DIR, encodeURIComponent(key) + ".json");
     const raw = await fs.readFile(filePath, "utf-8");
     const parsed = JSON.parse(raw);
     if (parsed.expires > Date.now()) {
-      memCache.set(key, parsed); // warm memory
+      memCache.set(key, parsed);
       return parsed.data;
     }
-  } catch {
-    // no cache file
-  }
+  } catch { /* no cache */ }
   return null;
 }
 
 async function setCache(key: string, data: unknown): Promise<void> {
   const entry = { data, expires: Date.now() + CACHE_TTL };
   memCache.set(key, entry);
-
   try {
     await fs.mkdir(CACHE_DIR, { recursive: true });
-    const filePath = path.join(CACHE_DIR, encodeURIComponent(key) + ".json");
-    await fs.writeFile(filePath, JSON.stringify(entry));
-  } catch {
-    // filesystem write failed, memory cache still works
+    await fs.writeFile(
+      path.join(CACHE_DIR, encodeURIComponent(key) + ".json"),
+      JSON.stringify(entry),
+    );
+  } catch { /* ok */ }
+}
+
+async function segmentationQuery(
+  auth: string,
+  projectId: string,
+  from: string,
+  to: string,
+  unit: string,
+  type: string,
+  where: string,
+): Promise<{ series: string[]; values: Record<string, number> }> {
+  const url = new URL("https://mixpanel.com/api/2.0/segmentation");
+  url.searchParams.set("project_id", projectId);
+  url.searchParams.set("event", "Page View");
+  url.searchParams.set("from_date", from);
+  url.searchParams.set("to_date", to);
+  url.searchParams.set("unit", unit);
+  url.searchParams.set("type", type);
+  url.searchParams.set("where", where);
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Mixpanel ${res.status}: ${text.slice(0, 300)}`);
   }
+
+  const json = await res.json();
+  const series: string[] = json?.data?.series ? [...json.data.series].sort() : [];
+  const allValues = json?.data?.values || {};
+
+  // Without `on`, values has a single key (the event name) — flatten to date→count
+  const flat: Record<string, number> = {};
+  for (const d of series) {
+    flat[d] = Object.values(allValues).reduce(
+      (sum: number, seg: unknown) => sum + ((seg as Record<string, number>)[d] ?? 0),
+      0,
+    );
+  }
+
+  return { series, values: flat };
 }
 
 export async function GET(req: NextRequest) {
@@ -68,7 +106,7 @@ export async function GET(req: NextRequest) {
   }
 
   const forceRefresh = params.get("refresh") === "1";
-  const cacheKey = `allstate|${from}|${to}|${unit}|${type}`;
+  const cacheKey = `allstate-v2|${from}|${to}|${unit}|${type}`;
   if (!forceRefresh) {
     const cached = await getCache(cacheKey);
     if (cached) {
@@ -76,52 +114,38 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const url = new URL("https://mixpanel.com/api/2.0/segmentation");
-  url.searchParams.set("project_id", process.env.MIXPANEL_PROJECT_ID || "");
-  url.searchParams.set("event", "Page View");
-  url.searchParams.set("from_date", from);
-  url.searchParams.set("to_date", to);
-  url.searchParams.set("unit", unit);
-  url.searchParams.set("type", type);
-  url.searchParams.set("where", 'properties["Name"] == "Lead Sales Success Page"');
-  url.searchParams.set("on", '"all_state=true" in properties["$current_url"]');
-
+  const projectId = process.env.MIXPANEL_PROJECT_ID || "";
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 
-  const res = await fetch(url.toString(), {
-    headers: { Authorization: `Basic ${auth}` },
-  });
+  const allWhere = 'properties["Name"] == "Lead Sales Success Page"';
+  const widgetWhere = 'properties["Name"] == "Lead Sales Success Page" and "all_state=true" in properties["$current_url"]';
 
-  if (!res.ok) {
-    const text = await res.text();
+  try {
+    const [allRes, widgetRes] = await Promise.all([
+      segmentationQuery(auth, projectId, from, to, unit, type, allWhere),
+      segmentationQuery(auth, projectId, from, to, unit, type, widgetWhere),
+    ]);
+
+    const allDates = new Set([...allRes.series, ...widgetRes.series]);
+    const series = [...allDates].sort();
+
+    const widget: Record<string, number> = {};
+    const noWidget: Record<string, number> = {};
+    for (const d of series) {
+      const w = widgetRes.values[d] ?? 0;
+      const total = allRes.values[d] ?? 0;
+      widget[d] = w;
+      noWidget[d] = Math.max(0, total - w);
+    }
+
+    const data = { series, widget, noWidget };
+    await setCache(cacheKey, data);
+
+    return NextResponse.json(data);
+  } catch (err) {
     return NextResponse.json(
-      { error: "Mixpanel API error", detail: text.slice(0, 500) },
-      { status: res.status },
+      { error: "Mixpanel API error", detail: String(err) },
+      { status: 502 },
     );
   }
-
-  const json = await res.json();
-  const series: string[] = json?.data?.series ? [...json.data.series].sort() : [];
-  const values: Record<string, Record<string, number>> = json?.data?.values || {};
-
-  const widget: Record<string, number> = {};
-  const noWidget: Record<string, number> = {};
-
-  for (const d of series) {
-    widget[d] = 0;
-    noWidget[d] = 0;
-  }
-
-  for (const [key, dateValues] of Object.entries(values)) {
-    const isWidget = key === "true" || key === "1" || key === "True";
-    const target = isWidget ? widget : noWidget;
-    for (const d of series) {
-      target[d] += dateValues[d] ?? 0;
-    }
-  }
-
-  const data = { series, widget, noWidget };
-  await setCache(cacheKey, data);
-
-  return NextResponse.json(data);
 }
