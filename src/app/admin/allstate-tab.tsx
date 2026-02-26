@@ -5,8 +5,8 @@ import { BarChart3, Loader2, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // ─── Go-live marker: Feb 25 2025 at noon ─────────────────────────────
-const GO_LIVE = "2025-02-25T12:00:00";
-const FROM_DATE = "2025-02-25";
+const GO_LIVE = "2026-02-25T12:00:00";
+const FROM_DATE = "2026-02-25";
 
 type TimeUnit = "hour" | "day";
 type CountType = "unique" | "general";
@@ -111,7 +111,7 @@ export function AllstateTab() {
             Allstate Widget — Success Page
           </h3>
           <p className="text-xs text-muted-foreground mt-1">
-            Since Feb 25, 2025 · {countType === "unique" ? "Unique users" : "Total events"}
+            Since Feb 25, 2026 · {countType === "unique" ? "Unique users" : "Total events"}
           </p>
         </div>
 
@@ -250,7 +250,7 @@ function OverlayChart({
 
   const goLiveIdx = useMemo(() => {
     if (unit === "hour") return allDates.findIndex((s) => s >= GO_LIVE);
-    return allDates.findIndex((s) => s >= "2025-02-25");
+    return allDates.findIndex((s) => s >= "2026-02-25");
   }, [allDates, unit]);
 
   const goLiveX = goLiveIdx >= 0
