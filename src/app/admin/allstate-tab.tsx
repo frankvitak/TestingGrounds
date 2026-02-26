@@ -33,7 +33,7 @@ export function AllstateTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = useCallback(() => {
+  const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
     const to = new Date().toISOString().slice(0, 10);
@@ -45,6 +45,7 @@ export function AllstateTab() {
       unit,
       type: countType,
     });
+    if (forceRefresh) params.set("refresh", "1");
 
     fetch(`/api/mixpanel/allstate?${params}`)
       .then((res) => {
@@ -96,10 +97,17 @@ export function AllstateTab() {
               onChange={setCountType}
             />
           </div>
-          <Button size="sm" variant="outline" onClick={fetchData} disabled={loading}>
+          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
             {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
             Load Data
           </Button>
+          <button
+            onClick={() => fetchData(true)}
+            disabled={loading}
+            className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
+          >
+            Force Refresh
+          </button>
         </div>
       </div>
 
@@ -148,7 +156,7 @@ export function AllstateTab() {
         {error && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
             <p>Failed to load: {error}</p>
-            <Button size="sm" variant="outline" onClick={fetchData} className="mt-2">Retry</Button>
+            <Button size="sm" variant="outline" onClick={() => fetchData()} className="mt-2">Retry</Button>
           </div>
         )}
 
@@ -157,7 +165,7 @@ export function AllstateTab() {
             withWidget={withWidget}
             withoutWidget={withoutWidget}
             unit={unit}
-            onRefresh={fetchData}
+            onRefresh={() => fetchData()}
           />
         )}
       </div>

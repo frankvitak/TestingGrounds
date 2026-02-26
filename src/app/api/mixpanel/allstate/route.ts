@@ -67,10 +67,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "from and to are required" }, { status: 400 });
   }
 
+  const forceRefresh = params.get("refresh") === "1";
   const cacheKey = `allstate|${from}|${to}|${unit}|${type}`;
-  const cached = await getCache(cacheKey);
-  if (cached) {
-    return NextResponse.json(cached);
+  if (!forceRefresh) {
+    const cached = await getCache(cacheKey);
+    if (cached) {
+      return NextResponse.json(cached);
+    }
   }
 
   const url = new URL("https://mixpanel.com/api/2.0/segmentation");
