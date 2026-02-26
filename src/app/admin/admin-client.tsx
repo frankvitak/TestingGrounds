@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Shield, Wrench, RotateCcw, FlaskConical, Globe, Building2 } from "lucide-react";
+import { Shield, Wrench, RotateCcw, FlaskConical, Globe, Building2, Users } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import { useOTDStore } from "@/lib/stores/otd-store";
 import { CTATestsTab } from "./cta-tests-tab";
 import { TrafficSourcesTab } from "./traffic-sources-tab";
 import { AllstateTab } from "./allstate-tab";
+import { UsersTab } from "./users-tab";
 
 const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: string }> = {
   showProData: {
@@ -53,10 +54,10 @@ interface AdminClientProps {
   email: string;
 }
 
-type Tab = "admin" | "cta-tests" | "traffic" | "allstate";
+type Tab = "admin" | "cta-tests" | "traffic" | "allstate" | "users";
 
 export function AdminClient({ email }: AdminClientProps) {
-  const [activeTab, setActiveTab] = useState<Tab>("admin");
+  const [activeTab, setActiveTab] = useState<Tab>("users");
 
   return (
     <div className="flex flex-col h-dvh overflow-hidden">
@@ -68,6 +69,17 @@ export function AdminClient({ email }: AdminClientProps) {
           <span className="ml-auto text-xs text-muted-foreground">{email}</span>
         </div>
         <div className="flex gap-1 px-6 pb-2">
+          <button
+            onClick={() => setActiveTab("users")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === "users"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Users className="size-3.5" />
+            Users
+          </button>
           <button
             onClick={() => setActiveTab("admin")}
             className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -125,8 +137,10 @@ export function AdminClient({ email }: AdminClientProps) {
           <CTATestsTab />
         ) : activeTab === "traffic" ? (
           <TrafficSourcesTab />
-        ) : (
+        ) : activeTab === "allstate" ? (
           <AllstateTab />
+        ) : (
+          <UsersTab currentEmail={email} />
         )}
       </div>
     </div>

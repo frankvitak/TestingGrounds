@@ -1,27 +1,63 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { isAdminEmail } from "@/lib/auth";
+import { useState, useEffect } from "react";
 import { AdminClient } from "./admin-client";
+import { Shield } from "lucide-react";
 
 export default function AdminPage() {
   const { user, isLoaded, isSignedIn } = useUser();
-  const router = useRouter();
+  const [approved, setApproved] = useState<boolean | null>(null);
 
-  const email = user?.primaryEmailAddress?.emailAddress;
-  const isAdmin = isAdminEmail(email);
+  const email = user?.primaryEmailAddress?.emailAddress ?? "";
 
   useEffect(() => {
-    if (isLoaded && (!isSignedIn || !isAdmin)) {
-      router.replace("/");
-    }
-  }, [isLoaded, isSignedIn, isAdmin, router]);
+    if (!isLoaded || !isSignedIn) return;
+    fetch("/api/approved-users")
+      .then((r) => {
+        if (r.status === 403) {
+          setApproved(false);
+        } else if (r.ok) {
+          setApproved(true);
+        } else {
+          setApproved(false);
+        }
+      })
+      .catch(() => setApproved(false));
+  }, [isLoaded, isSignedIn]);
 
-  if (!isLoaded || !isSignedIn || !isAdmin) {
-    return null;
+  if (!isLoaded) return null;
+
+  if (!isSignedIn) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center px-4">
+        <div className="text-center">
+          <Shield className="mx-auto mb-4 size-10 text-muted-foreground" />
+          <h1 className="text-lg font-semibold mb-2">Admin Access Required</h1>
+          <p className="text-sm text-muted-foreground">Please sign in to continue.</p>
+        </div>
+      </div>
+    );
   }
 
-  return <AdminClient email={email || ""} />;
+  if (approved === null) return null;
+
+  if (!approved) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center px-4">
+        <div className="text-center max-w-sm">
+          <Shield className="mx-auto mb-4 size-10 text-muted-foreground" />
+          <h1 className="text-lg font-semibold mb-2">Access Denied</h1>
+          <p className="text-sm text-muted-foreground mb-1">
+            Your account ({email}) is not on the approved users list.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Contact <span className="font-medium text-foreground">Frank Vitak</span> to request access.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <AdminClient email={email} />;
 }
