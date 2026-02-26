@@ -40,7 +40,10 @@ export function AllstateTab() {
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
-    const to = new Date().toISOString().slice(0, 10);
+    // Use tomorrow to ensure Mixpanel returns all hours through the current hour
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const to = tomorrow.toISOString().slice(0, 10);
 
     const params = new URLSearchParams({
       from: FROM_DATE,

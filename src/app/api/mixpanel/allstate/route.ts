@@ -159,7 +159,10 @@ export async function GET(req: NextRequest) {
       noWidget[d] = Math.max(0, total - w);
     }
 
-    const data = { series, widget, noWidget };
+    const data = {
+      series, widget, noWidget,
+      _debug: { from, to, unit, type, allSeriesLen: allRes.series.length, widgetSeriesLen: widgetRes.series.length },
+    };
     await setCache(resultCacheKey, data, cacheTTL);
 
     return NextResponse.json(data);
