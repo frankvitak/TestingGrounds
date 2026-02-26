@@ -59,7 +59,12 @@ export function AllstateTab() {
       .then((json) => {
         const rawSeries = json.series || [];
 
-        const series = rawSeries;
+        // Filter to start at noon EST (17:00 UTC) on Feb 25
+        // Normalize comparison to handle both "T" and space delimiters
+        const startNorm = START_UTC.replace("T", " ");
+        const series = unit === "hour"
+          ? rawSeries.filter((d) => d.replace("T", " ") >= startNorm)
+          : rawSeries;
 
         const toSD = (buckets: Record<string, number>): SeriesData => {
           const values = series.map((d) => buckets[d] ?? 0);
