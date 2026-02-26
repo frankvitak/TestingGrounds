@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
  */
 
 const cache = new Map<string, { data: unknown; expires: number }>();
-const CACHE_TTL = 10 * 60 * 1000;
+const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
 
 export async function GET(req: NextRequest) {
   const secret = process.env.MIXPANEL_API_SECRET;
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("to_date", to);
   url.searchParams.set("unit", unit);
   url.searchParams.set("type", type);
-  url.searchParams.set("where", 'properties["Category"] == "Lead Sales Flow" and properties["Version"] == "Success Page"');
+  url.searchParams.set("where", '"my.caredge.com/success" in properties["$current_url"]');
   // Segment on boolean: does the URL contain all_state=true?
   url.searchParams.set("on", '"all_state=true" in properties["$current_url"]');
 
