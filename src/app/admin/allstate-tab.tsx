@@ -40,10 +40,8 @@ export function AllstateTab() {
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
-    // Use tomorrow to ensure Mixpanel returns all hours through the current hour
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const to = tomorrow.toISOString().slice(0, 10);
+    // Use a fixed future date so cache keys stay stable across days
+    const to = "2026-12-31";
 
     const params = new URLSearchParams({
       from: FROM_DATE,
@@ -543,9 +541,7 @@ function SingleMetricChart({
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const to = tomorrow.toISOString().slice(0, 10);
+    const to = "2026-12-31";
 
     const params = new URLSearchParams({
       from: FROM_DATE,
