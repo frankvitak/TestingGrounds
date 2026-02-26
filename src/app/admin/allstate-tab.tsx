@@ -458,11 +458,20 @@ function OverlayChart({
                   const x = PAD_L + (total === 1 ? chartW / 2 : (i / (total - 1)) * chartW);
                   const y = PAD_T + chartH * (1 - v / maxVal);
                   return (
-                    <circle
-                      key={i} cx={x} cy={y}
-                      r={total > 40 ? 2 : 3}
-                      fill="white" stroke={line.color} strokeWidth={1.5}
-                    />
+                    <g key={i}>
+                      <circle
+                        cx={x} cy={y}
+                        r={total > 40 ? 2 : 3}
+                        fill="white" stroke={line.color} strokeWidth={1.5}
+                      />
+                      {/* Larger invisible hit area + tooltip */}
+                      <circle
+                        cx={x} cy={y} r={8}
+                        fill="transparent" className="cursor-pointer"
+                      >
+                        <title>{`${formatLabel(allDates[i])}: ${v} ${line.label}`}</title>
+                      </circle>
+                    </g>
                   );
                 })}
               </g>
