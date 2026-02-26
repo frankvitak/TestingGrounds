@@ -217,7 +217,7 @@ export function AllstateTab() {
           icon={<MousePointerClick className="size-5 text-primary" />}
           color="#16a34a"
           where='properties["Location"] == "Success Page" and properties["Name"] == "Allstate"'
-          event="Click"
+          event="CTA"
           unit={unit}
           countType={countType}
         />
