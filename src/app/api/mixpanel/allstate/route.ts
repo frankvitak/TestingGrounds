@@ -1,14 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Single Segmentation API query, segmented by a boolean expression
- * (whether $current_url contains "all_state=true").
- * Returns two buckets: widget (true) and noWidget (false).
- * Cached 10 min — 1 call per load, max 6/hr.
+ * Two Segmentation API queries — one for widget, one for no-widget.
+ * Uses only `where` (no `on`) since where+on together causes where to be ignored.
+ * 30-min per-query cache → max 2 fresh calls per 30 min.
  */
 
 const cache = new Map<string, { data: unknown; expires: number }>();
-const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
+const CACHE_TTL = 30 * 60 * 1000;
+
+async function queryMixpanel(
+  auth: string,
+  projectId: string,
+  from: string,
+  to: string,
+  unit: string,
+  type: string,
+  where: string,
+): Promise<{ series: string[]; values: Record<string, number> }> {
+  const cacheKey = `allstate|${from}|${to}|${unit}|${type}|${where}`;
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) {
+    return cached.data as { series: string[]; values: Record<string, number> };
+  }
+
+  const url = new URL("https://mixpanel.com/api/2.0/segmentation");
+  url.searchParams.set("project_id", projectId);
+  url.searchParams.set("event", "Page View");
+  url.searchParams.set("from_date", from);
+  url.searchParams.set("to_date", to);
+  url.searchParams.set("unit", unit);
+  url.searchParams.set("type", type);
+  url.searchParams.set("where", where);
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Mixpanel ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  const json = await res.json();
+  const series: string[] = json?.data?.series ? [...json.data.series].sort() : [];
+  const allValues = json?.data?.values || {};
+  const flat: Record<string, number> = {};
+  for (const d of series) {
+    flat[d] = Object.values(allValues).reduce(
+      (sum: number, seg: unknown) => sum + ((seg as Record<string, number>)[d] ?? 0),
+      0,
+    );
+  }
+
+  const result = { series, values: flat };
+  cache.set(cacheKey, { data: result, expires: Date.now() + CACHE_TTL });
+  return result;
+}
 
 export async function GET(req: NextRequest) {
   const secret = process.env.MIXPANEL_API_SECRET;
@@ -30,69 +78,42 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "from and to are required" }, { status: 400 });
   }
 
-  const cacheKey = `allstate|${from}|${to}|${unit}|${type}`;
-  const cached = cache.get(cacheKey);
-  if (cached && cached.expires > Date.now()) {
-    return NextResponse.json(cached.data);
-  }
-
-  // Single query: filter to success page, segment by boolean (has all_state=true)
-  const url = new URL("https://mixpanel.com/api/2.0/segmentation");
-  url.searchParams.set("project_id", process.env.MIXPANEL_PROJECT_ID || "");
-  url.searchParams.set("event", "Page View");
-  url.searchParams.set("from_date", from);
-  url.searchParams.set("to_date", to);
-  url.searchParams.set("unit", unit);
-  url.searchParams.set("type", type);
-  url.searchParams.set("where", '"my.caredge.com/success" in properties["$current_url"]');
-  // Segment on boolean: does the URL contain all_state=true?
-  url.searchParams.set("on", '"all_state=true" in properties["$current_url"]');
-
+  const projectId = process.env.MIXPANEL_PROJECT_ID || "";
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 
-  const res = await fetch(url.toString(), {
-    headers: { Authorization: `Basic ${auth}` },
-  });
+  // Two queries, where-only (no on), each independently cached
+  const widgetWhere = '"my.caredge.com/success" in properties["$current_url"] and "all_state=true" in properties["$current_url"]';
+  const noWidgetWhere = '"my.caredge.com/success" in properties["$current_url"] and not ("all_state=true" in properties["$current_url"])';
 
-  if (!res.ok) {
-    const text = await res.text();
+  try {
+    const [widgetRes, noWidgetRes] = await Promise.all([
+      queryMixpanel(auth, projectId, from, to, unit, type, widgetWhere),
+      queryMixpanel(auth, projectId, from, to, unit, type, noWidgetWhere),
+    ]);
+
+    const allDates = new Set([...widgetRes.series, ...noWidgetRes.series]);
+    const series = [...allDates].sort();
+
+    const widget: Record<string, number> = {};
+    const noWidget: Record<string, number> = {};
+    for (const d of series) {
+      widget[d] = widgetRes.values[d] ?? 0;
+      noWidget[d] = noWidgetRes.values[d] ?? 0;
+    }
+
+    const wTotal = Object.values(widget).reduce((a, b) => a + b, 0);
+    const nwTotal = Object.values(noWidget).reduce((a, b) => a + b, 0);
+
+    return NextResponse.json({
+      series,
+      widget,
+      noWidget,
+      _debug: { widgetTotal: wTotal, noWidgetTotal: nwTotal },
+    });
+  } catch (err) {
     return NextResponse.json(
-      { error: "Mixpanel API error", detail: text.slice(0, 500) },
-      { status: res.status },
+      { error: "Mixpanel API error", detail: String(err) },
+      { status: 502 },
     );
   }
-
-  const json = await res.json();
-
-  // Debug: return raw response shape so we can verify the query is filtering correctly
-  const debugKeys = Object.keys(json?.data?.values || {});
-  const debugTotals: Record<string, number> = {};
-  for (const [k, v] of Object.entries(json?.data?.values || {})) {
-    debugTotals[k] = Object.values(v as Record<string, number>).reduce((a, b) => a + b, 0);
-  }
-
-  const series: string[] = json?.data?.series ? [...json.data.series].sort() : [];
-  const values: Record<string, Record<string, number>> = json?.data?.values || {};
-
-  // Mixpanel returns keys "true" and "false" (or "1" and "0") for boolean segmentation
-  const widget: Record<string, number> = {};
-  const noWidget: Record<string, number> = {};
-
-  for (const d of series) {
-    widget[d] = 0;
-    noWidget[d] = 0;
-  }
-
-  for (const [key, dateValues] of Object.entries(values)) {
-    const isWidget = key === "true" || key === "1" || key === "True";
-    const target = isWidget ? widget : noWidget;
-    for (const d of series) {
-      target[d] += dateValues[d] ?? 0;
-    }
-  }
-
-  const data = { series, widget, noWidget, _debug: { keys: debugKeys, totals: debugTotals, queryUrl: url.toString().replace(/Basic [^&]+/, "Basic ***") } };
-  cache.set(cacheKey, { data, expires: Date.now() + CACHE_TTL });
-
-  return NextResponse.json(data);
 }
