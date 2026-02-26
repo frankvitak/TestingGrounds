@@ -216,7 +216,7 @@ export function AllstateTab() {
           description="Users who didn't select Allstate during referral, then clicked the ad on success page"
           icon={<MousePointerClick className="size-5 text-primary" />}
           color="#16a34a"
-          where='properties["Location"] == "Success Page" and properties["Name"] == "Allstate"'
+          where='properties["Location"] == "Success Page" and properties["Name"] == "Allstate" and not "all_state=true" in properties["$current_url"]'
           event="CTA"
           unit={unit}
           countType={countType}
