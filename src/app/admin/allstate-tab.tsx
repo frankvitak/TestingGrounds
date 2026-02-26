@@ -14,6 +14,7 @@ const FROM_DATE = "2026-02-25";
 
 type TimeUnit = "hour" | "day";
 type CountType = "unique" | "general";
+type TimeFilter = "all" | "before" | "after";
 
 // ─── API response shape ─────────────────────────────────────────────
 interface AllstateResponse {
@@ -32,15 +33,15 @@ interface SeriesData {
 export function AllstateTab() {
   const [unit, setUnit] = useState<TimeUnit>("hour");
   const [countType, setCountType] = useState<CountType>("unique");
-  const [withWidget, setWithWidget] = useState<SeriesData | null>(null);
-  const [withoutWidget, setWithoutWidget] = useState<SeriesData | null>(null);
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
+  const [rawWithWidget, setRawWithWidget] = useState<SeriesData | null>(null);
+  const [rawWithoutWidget, setRawWithoutWidget] = useState<SeriesData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
-    // Use a fixed future date so cache keys stay stable across days
     const to = "2026-12-31";
 
     const params = new URLSearchParams({
@@ -60,7 +61,6 @@ export function AllstateTab() {
       .then((json) => {
         const rawSeries = json.series || [];
 
-        // Filter: start at noon EST on Feb 25, end at today
         const startNorm = START_EST.replace("T", " ");
         const todayStr = new Date().toISOString().slice(0, 10);
         const series = rawSeries.filter((d) => {
@@ -74,8 +74,8 @@ export function AllstateTab() {
           return { series, values, total: values.reduce((a, b) => a + b, 0) };
         };
 
-        setWithWidget(toSD(json.widget || {}));
-        setWithoutWidget(toSD(json.noWidget || {}));
+        setRawWithWidget(toSD(json.widget || {}));
+        setRawWithoutWidget(toSD(json.noWidget || {}));
         setLoading(false);
       })
       .catch((err) => {
@@ -83,6 +83,17 @@ export function AllstateTab() {
         setLoading(false);
       });
   }, [unit, countType]);
+
+  // Apply before/after filter to the raw data
+  const withWidget = useMemo(() => {
+    if (!rawWithWidget) return null;
+    return applyTimeFilter(rawWithWidget, timeFilter, unit);
+  }, [rawWithWidget, timeFilter, unit]);
+
+  const withoutWidget = useMemo(() => {
+    if (!rawWithoutWidget) return null;
+    return applyTimeFilter(rawWithoutWidget, timeFilter, unit);
+  }, [rawWithoutWidget, timeFilter, unit]);
 
   const hasData = withWidget !== null && withoutWidget !== null;
   const totalAll = (withWidget?.total ?? 0) + (withoutWidget?.total ?? 0);
@@ -92,9 +103,29 @@ export function AllstateTab() {
   const noWidgetPct = totalAll > 0 ? ((noWidgetTotal / totalAll) * 100).toFixed(1) : "0.0";
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      {/* Sticky controls */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b px-6 py-3">
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Frozen: Allstate header */}
+      <div className="shrink-0 bg-[#00205b] px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/allstate-logo-white.png" alt="Allstate" className="h-7 w-auto" />
+          <div className="h-6 w-px bg-white/20" />
+          <div>
+            <h3 className="text-white font-bold text-base">Widget Performance</h3>
+            <p className="text-white/60 text-xs mt-0.5">
+              Lead Sales Success Page · Since Feb 25, 2026 12:00 PM EST
+            </p>
+          </div>
+        </div>
+        {hasData && (
+          <span className="text-[10px] text-white/50 uppercase tracking-wider font-medium">
+            {countType === "unique" ? "Unique Users" : "Total Events"}
+          </span>
+        )}
+      </div>
+
+      {/* Frozen: Granularity controls */}
+      <div className="shrink-0 bg-background/95 backdrop-blur-sm border-b px-6 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <BarChart3 className="size-4 text-primary" />
@@ -113,43 +144,28 @@ export function AllstateTab() {
               onChange={setCountType}
             />
           </div>
-          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
-            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
-            Load Data
-          </Button>
-          <button
-            onClick={() => fetchData(true)}
-            disabled={loading}
-            className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
-          >
-            Force Refresh
-          </button>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="px-6 py-6 space-y-6">
-        {/* Header */}
-        <div className="rounded-xl bg-[#00205b] p-5 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/allstate-logo-white.png" alt="Allstate" className="h-7 w-auto" />
-            <div className="h-6 w-px bg-white/20" />
-            <div>
-              <h3 className="text-white font-bold text-base">Widget Performance</h3>
-              <p className="text-white/60 text-xs mt-0.5">
-                Lead Sales Success Page · Since Feb 25, 2026 12:00 PM EST
-              </p>
-            </div>
-          </div>
+      {/* Scrollable content */}
+      <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+        {/* Load controls + KPI cards + donut */}
+        <div className="flex items-center gap-3">
+          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
+            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
+            {hasData ? "Reload" : "Load Data"}
+          </Button>
           {hasData && (
-            <span className="text-[10px] text-white/50 uppercase tracking-wider font-medium">
-              {countType === "unique" ? "Unique Users" : "Total Events"}
-            </span>
+            <button
+              onClick={() => fetchData(true)}
+              disabled={loading}
+              className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
+            >
+              Force Refresh
+            </button>
           )}
         </div>
 
-        {/* KPI cards + donut */}
         {hasData && (
           <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-4 items-stretch">
             <KpiCard
@@ -213,6 +229,8 @@ export function AllstateTab() {
             withoutWidget={withoutWidget}
             unit={unit}
             onRefresh={() => fetchData()}
+            timeFilter={timeFilter}
+            onTimeFilterChange={setTimeFilter}
           />
         )}
 
@@ -230,6 +248,30 @@ export function AllstateTab() {
       </div>
     </div>
   );
+}
+
+// ─── Time filter helper ─────────────────────────────────────────────
+function applyTimeFilter(data: SeriesData, filter: TimeFilter, unit: TimeUnit): SeriesData {
+  if (filter === "all") return data;
+
+  const autocheckedNorm = AUTOCHECKED_EST.replace("T", " ");
+  const indices: number[] = [];
+
+  data.series.forEach((d, i) => {
+    const norm = d.replace("T", " ");
+    if (unit === "day") {
+      // For daily: before = 2/25, after = 2/26+
+      if (filter === "before" && norm.slice(0, 10) < "2026-02-26") indices.push(i);
+      if (filter === "after" && norm.slice(0, 10) >= "2026-02-26") indices.push(i);
+    } else {
+      if (filter === "before" && norm < autocheckedNorm) indices.push(i);
+      if (filter === "after" && norm >= autocheckedNorm) indices.push(i);
+    }
+  });
+
+  const series = indices.map((i) => data.series[i]);
+  const values = indices.map((i) => data.values[i]);
+  return { series, values, total: values.reduce((a, b) => a + b, 0) };
 }
 
 // ─── Toggle Group ───────────────────────────────────────────────────
@@ -369,11 +411,15 @@ function OverlayChart({
   withoutWidget,
   unit,
   onRefresh,
+  timeFilter,
+  onTimeFilterChange,
 }: {
   withWidget: SeriesData;
   withoutWidget: SeriesData;
   unit: TimeUnit;
   onRefresh: () => void;
+  timeFilter: TimeFilter;
+  onTimeFilterChange: (f: TimeFilter) => void;
 }) {
   const allDates = useMemo(() => {
     const set = new Set([...withWidget.series, ...withoutWidget.series]);
@@ -406,12 +452,12 @@ function OverlayChart({
   const maxVal = Math.max(1, ...widgetValues, ...noWidgetValues);
   const total = allDates.length;
 
-  // Autochecked marker at 10am EST Feb 26
+  // Autochecked marker at 10am EST Feb 26 — only show when viewing "all"
   const autocheckedIdx = useMemo(() => {
+    if (timeFilter !== "all") return -1;
     if (unit === "hour") return allDates.findIndex((s) => s.replace("T", " ") >= AUTOCHECKED_EST);
-    // Daily: mark Feb 26
     return allDates.findIndex((s) => s >= "2026-02-26");
-  }, [allDates, unit]);
+  }, [allDates, unit, timeFilter]);
 
   const autocheckedX = autocheckedIdx >= 0 && total > 1
     ? PAD_L + (autocheckedIdx / (total - 1)) * chartW
@@ -419,7 +465,6 @@ function OverlayChart({
 
   const formatLabel = (s: string) => {
     if (unit === "hour") {
-      // Timestamps are already in project timezone (EST) — just parse directly
       const match = s.match(/(\d{4})-(\d{2})-(\d{2})[\sT](\d{2})/);
       if (!match) return s.slice(5);
       const month = parseInt(match[2], 10);
@@ -439,7 +484,6 @@ function OverlayChart({
       return `${x},${y}`;
     }).join(" ");
 
-  // Area fill path (line + close along bottom)
   const makeAreaPath = (vals: number[]) => {
     if (vals.length === 0) return "";
     const linePoints = vals.map((v, i) => {
@@ -467,9 +511,16 @@ function OverlayChart({
             {unit === "hour" ? "Hourly" : "Daily"} traffic since launch
           </p>
         </div>
-        <button onClick={onRefresh} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-          ↻ Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          <ToggleGroup
+            options={[["all", "All"], ["before", "Before Autochecked"], ["after", "After Autochecked"]] as const}
+            value={timeFilter}
+            onChange={onTimeFilterChange}
+          />
+          <button onClick={onRefresh} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+            ↻ Refresh
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-5">
@@ -546,7 +597,6 @@ function OverlayChart({
                         r={total > 40 ? 2 : 3}
                         fill="white" stroke={line.color} strokeWidth={1.5}
                       />
-                      {/* Larger invisible hit area + tooltip */}
                       <circle
                         cx={x} cy={y} r={8}
                         fill="transparent" className="cursor-pointer"
@@ -663,7 +713,6 @@ function SingleMetricChart({
     return s.slice(5);
   };
 
-  // Chart dimensions (same as OverlayChart)
   const W = 660;
   const H = 200;
   const PAD_L = 44;
