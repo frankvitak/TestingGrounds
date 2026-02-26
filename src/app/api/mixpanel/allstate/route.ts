@@ -1,27 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Two Segmentation API queries — one for widget, one for no-widget.
- * Uses only `where` (no `on`) since where+on together causes where to be ignored.
+ * Two queries using only `on` (boolean segmentation) — no `where`.
+ * The `where` param appears broken on this project, but `on` with `in` works.
+ * Each query produces true/false buckets; we only use the "true" bucket.
  * 30-min per-query cache → max 2 fresh calls per 30 min.
  */
 
 const cache = new Map<string, { data: unknown; expires: number }>();
 const CACHE_TTL = 30 * 60 * 1000;
 
-async function queryMixpanel(
+interface BucketResult {
+  series: string[];
+  trueValues: Record<string, number>;
+  trueTotal: number;
+}
+
+async function queryBooleanOn(
   auth: string,
   projectId: string,
   from: string,
   to: string,
   unit: string,
   type: string,
-  where: string,
-): Promise<{ series: string[]; values: Record<string, number> }> {
-  const cacheKey = `allstate|${from}|${to}|${unit}|${type}|${where}`;
+  onExpr: string,
+  cacheTag: string,
+): Promise<BucketResult> {
+  const cacheKey = `allstate|${cacheTag}|${from}|${to}|${unit}|${type}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expires > Date.now()) {
-    return cached.data as { series: string[]; values: Record<string, number> };
+    return cached.data as BucketResult;
   }
 
   const url = new URL("https://mixpanel.com/api/2.0/segmentation");
@@ -31,7 +39,7 @@ async function queryMixpanel(
   url.searchParams.set("to_date", to);
   url.searchParams.set("unit", unit);
   url.searchParams.set("type", type);
-  url.searchParams.set("where", where);
+  url.searchParams.set("on", onExpr);
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Basic ${auth}` },
@@ -44,16 +52,19 @@ async function queryMixpanel(
 
   const json = await res.json();
   const series: string[] = json?.data?.series ? [...json.data.series].sort() : [];
-  const allValues = json?.data?.values || {};
-  const flat: Record<string, number> = {};
+  const values: Record<string, Record<string, number>> = json?.data?.values || {};
+
+  // Find the "true" / "1" bucket
+  const trueBucket = values["true"] || values["1"] || values["True"] || {};
+  const trueValues: Record<string, number> = {};
+  let trueTotal = 0;
   for (const d of series) {
-    flat[d] = Object.values(allValues).reduce(
-      (sum: number, seg: unknown) => sum + ((seg as Record<string, number>)[d] ?? 0),
-      0,
-    );
+    const v = trueBucket[d] ?? 0;
+    trueValues[d] = v;
+    trueTotal += v;
   }
 
-  const result = { series, values: flat };
+  const result: BucketResult = { series, trueValues, trueTotal };
   cache.set(cacheKey, { data: result, expires: Date.now() + CACHE_TTL });
   return result;
 }
@@ -81,24 +92,28 @@ export async function GET(req: NextRequest) {
   const projectId = process.env.MIXPANEL_PROJECT_ID || "";
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 
-  // Two queries, where-only (no on), each independently cached
-  const widgetWhere = '"my.caredge.com/success" in properties["$current_url"] and "all_state=true" in properties["$current_url"]';
-  const noWidgetWhere = '"my.caredge.com/success" in properties["$current_url"] and not ("all_state=true" in properties["$current_url"])';
+  // Query 1: success page WITH all_state=true (widget auto-opened)
+  const widgetOn = '"my.caredge.com/success" in properties["$current_url"] and "all_state=true" in properties["$current_url"]';
+  // Query 2: success page (all visits — widget total minus this = no widget)
+  const successOn = '"my.caredge.com/success" in properties["$current_url"]';
 
   try {
-    const [widgetRes, noWidgetRes] = await Promise.all([
-      queryMixpanel(auth, projectId, from, to, unit, type, widgetWhere),
-      queryMixpanel(auth, projectId, from, to, unit, type, noWidgetWhere),
+    const [widgetRes, successRes] = await Promise.all([
+      queryBooleanOn(auth, projectId, from, to, unit, type, widgetOn, "widget"),
+      queryBooleanOn(auth, projectId, from, to, unit, type, successOn, "success"),
     ]);
 
-    const allDates = new Set([...widgetRes.series, ...noWidgetRes.series]);
+    // Merge series
+    const allDates = new Set([...widgetRes.series, ...successRes.series]);
     const series = [...allDates].sort();
 
     const widget: Record<string, number> = {};
     const noWidget: Record<string, number> = {};
     for (const d of series) {
-      widget[d] = widgetRes.values[d] ?? 0;
-      noWidget[d] = noWidgetRes.values[d] ?? 0;
+      const w = widgetRes.trueValues[d] ?? 0;
+      const total = successRes.trueValues[d] ?? 0;
+      widget[d] = w;
+      noWidget[d] = Math.max(0, total - w);
     }
 
     const wTotal = Object.values(widget).reduce((a, b) => a + b, 0);
@@ -108,7 +123,7 @@ export async function GET(req: NextRequest) {
       series,
       widget,
       noWidget,
-      _debug: { widgetTotal: wTotal, noWidgetTotal: nwTotal },
+      _debug: { widgetTotal: wTotal, noWidgetTotal: nwTotal, successTotal: successRes.trueTotal },
     });
   } catch (err) {
     return NextResponse.json(
