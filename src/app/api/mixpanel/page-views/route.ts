@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
   const from = params.get("from");
   const to = params.get("to");
   const on = params.get("on") || "Source Type";
+  const where = params.get("where") || "";
 
   if (!from || !to) {
     return NextResponse.json(
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Check cache
-  const cacheKey = `${from}|${to}|${on}`;
+  const cacheKey = `${from}|${to}|${on}|${where}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expires > Date.now()) {
     return NextResponse.json(cached.data);
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest) {
   url.searchParams.set("from_date", from);
   url.searchParams.set("to_date", to);
   url.searchParams.set("on", `properties["${on}"]`);
+  if (where) url.searchParams.set("where", where);
 
   const auth = Buffer.from(`${username}:${secret}`).toString("base64");
 

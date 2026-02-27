@@ -137,6 +137,23 @@ export function TrafficSourcesTab() {
           </div>
           <SourceChart dateRange={dateRange} segmentBy={segmentBy} />
         </div>
+
+        <div>
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <Globe className="size-5 text-primary" />
+              Success Page Sources
+            </h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              Where visitors to the <strong>/success</strong> page come from (Lead Sales Success Page), segmented by <strong>{segmentBy}</strong>
+            </p>
+          </div>
+          <SourceChart
+            dateRange={dateRange}
+            segmentBy={segmentBy}
+            where='properties["Name"] == "Lead Sales Success Page"'
+          />
+        </div>
       </div>
     </div>
   );
@@ -146,9 +163,11 @@ export function TrafficSourcesTab() {
 function SourceChart({
   dateRange,
   segmentBy,
+  where,
 }: {
   dateRange: { from: string; to: string };
   segmentBy: string;
+  where?: string;
 }) {
   const [data, setData] = useState<MixpanelSegmentationData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -163,6 +182,7 @@ function SourceChart({
       to: dateRange.to,
       on: segmentBy,
     });
+    if (where) params.set("where", where);
 
     fetch(`/api/mixpanel/page-views?${params}`)
       .then((res) => {
@@ -177,7 +197,7 @@ function SourceChart({
         setError(err.message);
         setLoading(false);
       });
-  }, [dateRange.from, dateRange.to, segmentBy]);
+  }, [dateRange.from, dateRange.to, segmentBy, where]);
 
   // Build ranked source list
   const sources = useMemo(() => {
