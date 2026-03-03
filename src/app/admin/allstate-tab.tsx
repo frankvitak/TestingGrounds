@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { BarChart3, Loader2, TrendingUp, Users, Eye, MousePointerClick } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -39,6 +39,9 @@ export function AllstateTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Track whether we've loaded data at least once (to auto-refetch on unit/countType change)
+  const [hasLoaded, setHasLoaded] = useState(false);
+
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
@@ -76,12 +79,19 @@ export function AllstateTab() {
 
         setRawWithWidget(toSD(json.widget || {}));
         setRawWithoutWidget(toSD(json.noWidget || {}));
+        setHasLoaded(true);
         setLoading(false);
       })
       .catch((err) => {
         setError(err.message);
         setLoading(false);
       });
+  }, [unit, countType]);
+
+  // Auto-refetch when unit or countType changes (after initial load)
+  useEffect(() => {
+    if (hasLoaded) fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unit, countType]);
 
   // Apply before/after filter to the raw data
@@ -441,16 +451,18 @@ function OverlayChart({
   const widgetValues = allDates.map((d) => widgetMap.get(d) ?? 0);
   const noWidgetValues = allDates.map((d) => noWidgetMap.get(d) ?? 0);
 
-  const W = 660;
+  const MIN_PX_PER_POINT = 12; // minimum pixels between data points
+  const BASE_W = 660;
   const H = 240;
   const PAD_L = 44;
   const PAD_R = 16;
   const PAD_T = 20;
   const PAD_B = 40;
+  const total = allDates.length;
+  const W = Math.max(BASE_W, PAD_L + PAD_R + total * MIN_PX_PER_POINT);
   const chartW = W - PAD_L - PAD_R;
   const chartH = H - PAD_T - PAD_B;
   const maxVal = Math.max(1, ...widgetValues, ...noWidgetValues);
-  const total = allDates.length;
 
   // Autochecked marker at 10am EST Feb 26 — only show when viewing "all"
   const autocheckedIdx = useMemo(() => {
@@ -523,9 +535,10 @@ function OverlayChart({
         </div>
       </div>
 
+      {(() => { const needsScroll = W > BASE_W; return (
       <div className="flex gap-5">
         <div className="flex-1 min-w-0 overflow-x-auto">
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+          <svg viewBox={`0 0 ${W} ${H}`} className={needsScroll ? "" : "w-full"} width={needsScroll ? W : undefined}>
             {/* Y grid */}
             {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
               const y = PAD_T + chartH * (1 - pct);
@@ -627,6 +640,7 @@ function OverlayChart({
           ))}
         </div>
       </div>
+      ); })()}
     </div>
   );
 }
@@ -713,13 +727,13 @@ function SingleMetricChart({
     return s.slice(5);
   };
 
-  const W = 660;
+  const MIN_PX_PER_POINT = 12;
+  const BASE_W = 660;
   const H = 200;
   const PAD_L = 44;
   const PAD_R = 16;
   const PAD_T = 20;
   const PAD_B = 40;
-  const chartW = W - PAD_L - PAD_R;
   const chartH = H - PAD_T - PAD_B;
 
   return (
@@ -772,6 +786,8 @@ function SingleMetricChart({
       {data && !error && (() => {
         const total = data.series.length;
         const maxVal = Math.max(1, ...data.values);
+        const W = Math.max(BASE_W, PAD_L + PAD_R + total * MIN_PX_PER_POINT);
+        const chartW = W - PAD_L - PAD_R;
 
         const makePath = (vals: number[]) =>
           vals.map((v, i) => {
@@ -793,10 +809,12 @@ function SingleMetricChart({
           return `M${firstX},${bottom} L${linePoints.join(" L")} L${lastX},${bottom} Z`;
         };
 
+        const needsScroll = W > BASE_W;
+
         return (
           <div className="flex gap-5">
             <div className="flex-1 min-w-0 overflow-x-auto">
-              <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+              <svg viewBox={`0 0 ${W} ${H}`} className={needsScroll ? "" : "w-full"} width={needsScroll ? W : undefined}>
                 {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
                   const y = PAD_T + chartH * (1 - pct);
                   const val = Math.round(maxVal * pct);
