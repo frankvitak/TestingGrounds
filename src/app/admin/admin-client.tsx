@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Shield, Wrench, RotateCcw, FlaskConical, Globe, Building2, Users } from "lucide-react";
+import { Shield, Wrench, RotateCcw, FlaskConical, Globe, Building2, Users, Filter } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,7 @@ import { CTATestsTab } from "./cta-tests-tab";
 import { TrafficSourcesTab } from "./traffic-sources-tab";
 import { AllstateTab } from "./allstate-tab";
 import { UsersTab } from "./users-tab";
+import { NewCarFunnelTab } from "./new-car-funnel-tab";
 
 const FLAG_LABELS: Record<keyof FeatureFlags, { label: string; description: string }> = {
   showProData: {
@@ -54,7 +55,7 @@ interface AdminClientProps {
   email: string;
 }
 
-type Tab = "admin" | "cta-tests" | "traffic" | "allstate" | "users";
+type Tab = "admin" | "cta-tests" | "traffic" | "allstate" | "users" | "new-car-funnel";
 
 export function AdminClient({ email }: AdminClientProps) {
   const [activeTab, setActiveTab] = useState<Tab>("users");
@@ -124,6 +125,17 @@ export function AdminClient({ email }: AdminClientProps) {
             <Building2 className="size-3.5" />
             Allstate
           </button>
+          <button
+            onClick={() => setActiveTab("new-car-funnel")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              activeTab === "new-car-funnel"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Filter className="size-3.5" />
+            New Car Funnel
+          </button>
         </div>
       </header>
 
@@ -139,6 +151,8 @@ export function AdminClient({ email }: AdminClientProps) {
           <TrafficSourcesTab />
         ) : activeTab === "allstate" ? (
           <AllstateTab />
+        ) : activeTab === "new-car-funnel" ? (
+          <NewCarFunnelTab />
         ) : (
           <UsersTab currentEmail={email} />
         )}
