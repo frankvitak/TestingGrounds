@@ -36,11 +36,11 @@ async function setCache(key: string, data: unknown): Promise<void> {
 }
 
 const FUNNEL_STEPS: { name: string; event: string; where?: string }[] = [
-  { name: "Selected New on Home Page", event: "Selected New on Home Page" },
-  { name: "Viewed Vehicle Detail Page", event: "Viewed Vehicle Detail Page", where: 'properties["vehicle_condition"] == "new"' },
-  { name: "Started Build & Price", event: "Started Build & Price" },
-  { name: "Submitted Lead Form", event: "Submitted Lead Form", where: 'properties["vehicle_condition"] == "new"' },
-  { name: "Completed Purchase", event: "Completed Purchase", where: 'properties["vehicle_condition"] == "new"' },
+  { name: "Page View", event: "Page View" },
+  { name: "View Listings Results", event: "View Listings Results" },
+  { name: "View Vehicle Details", event: "View Vehicle Details" },
+  { name: "Lead Gen Form - Vehicle Info", event: "Lead Gen Form - Vehicle Info" },
+  { name: "Lead Gen Form - Personal Info", event: "Lead Gen Form - Personal Info" },
 ];
 
 async function querySegmentation(
@@ -74,11 +74,10 @@ async function querySegmentation(
 
   const json = await res.json();
   const values = json?.data?.values ?? {};
-  const eventValues = values[Object.keys(values)[0]] ?? {};
 
-  // Sum daily values per OS across the 7-day window
+  // With `on` segmentation, shape is: values[osName][date] = count
   const osCounts: Record<string, number> = {};
-  for (const [osName, dailyObj] of Object.entries(eventValues)) {
+  for (const [osName, dailyObj] of Object.entries(values)) {
     const dailyCounts = dailyObj as Record<string, number>;
     let total = 0;
     for (const count of Object.values(dailyCounts)) {
