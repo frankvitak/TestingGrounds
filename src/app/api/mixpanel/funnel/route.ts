@@ -4,7 +4,7 @@ import path from "path";
 
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
 const CACHE_DIR = "/tmp/mixpanel-cache";
-const CACHE_KEY = "funnel-new-car-v1";
+const CACHE_KEY = "funnel-new-car-v2";
 
 const memCache = new Map<string, { data: unknown; expires: number }>();
 
@@ -35,34 +35,36 @@ async function setCache(key: string, data: unknown): Promise<void> {
   } catch { /* ok */ }
 }
 
-const FUNNEL_STEPS: { name: string; event: string; where?: string }[] = [
-  { name: "Page View", event: "Page View" },
-  { name: "View Listings Results", event: "View Listings Results" },
-  { name: "View Vehicle Details", event: "View Vehicle Details" },
-  { name: "Lead Gen Form - Vehicle Info", event: "Lead Gen Form - Vehicle Info" },
-  { name: "Lead Gen Form - Personal Info", event: "Lead Gen Form - Personal Info" },
+// Steps 1-4 use Segmentation API (aggregate counts by OS).
+// Step 5 uses Export API to intersect users from step 4 and success page.
+const SEGMENTATION_STEPS: { name: string; where: string }[] = [
+  { name: "Homepage - YMM", where: 'properties["Name"] == "Marketing Homepage"' },
+  { name: "Trim Select", where: 'properties["Location"] == "Car Builder Referral - Trim Select"' },
+  { name: "Dealer Select", where: 'properties["Location"] == "Car Builder Referral - Dealer Select"' },
+  { name: "Contact / Contract", where: 'properties["Location"] == "Car Builder Referral - Contact"' },
 ];
 
+function buildAuth(username: string, secret: string): string {
+  return Buffer.from(`${username}:${secret}`).toString("base64");
+}
+
 async function querySegmentation(
-  event: string,
   fromDate: string,
   toDate: string,
-  username: string,
-  secret: string,
+  auth: string,
   projectId: string,
-  where?: string,
+  where: string,
 ): Promise<Record<string, number>> {
   const url = new URL("https://mixpanel.com/api/2.0/segmentation");
   url.searchParams.set("project_id", projectId);
-  url.searchParams.set("event", event);
+  url.searchParams.set("event", "Page View");
   url.searchParams.set("from_date", fromDate);
   url.searchParams.set("to_date", toDate);
   url.searchParams.set("unit", "day");
   url.searchParams.set("type", "unique");
   url.searchParams.set("on", 'properties["$os"]');
-  if (where) url.searchParams.set("where", where);
+  url.searchParams.set("where", where);
 
-  const auth = Buffer.from(`${username}:${secret}`).toString("base64");
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Basic ${auth}` },
   });
@@ -75,7 +77,6 @@ async function querySegmentation(
   const json = await res.json();
   const values = json?.data?.values ?? {};
 
-  // With `on` segmentation, shape is: values[osName][date] = count
   const osCounts: Record<string, number> = {};
   for (const [osName, dailyObj] of Object.entries(values)) {
     const dailyCounts = dailyObj as Record<string, number>;
@@ -85,6 +86,71 @@ async function querySegmentation(
     }
     if (total > 0) {
       osCounts[osName] = total;
+    }
+  }
+
+  return osCounts;
+}
+
+// Export raw events and return a Map of distinct_id → $os
+async function exportDistinctIds(
+  fromDate: string,
+  toDate: string,
+  auth: string,
+  projectId: string,
+  where: string,
+): Promise<Map<string, string>> {
+  const url = new URL("https://data.mixpanel.com/api/2.0/export");
+  url.searchParams.set("project_id", projectId);
+  url.searchParams.set("from_date", fromDate);
+  url.searchParams.set("to_date", toDate);
+  url.searchParams.set("event", '["Page View"]');
+  url.searchParams.set("where", where);
+
+  const res = await fetch(url.toString(), {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Mixpanel Export ${res.status}: ${text.slice(0, 300)}`);
+  }
+
+  const text = await res.text();
+  const userOs = new Map<string, string>();
+
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const evt = JSON.parse(line);
+      const id = evt.properties?.distinct_id ?? evt.properties?.$device_id;
+      const os = evt.properties?.["$os"] ?? "Unknown";
+      if (id) userOs.set(id, os);
+    } catch { /* skip malformed lines */ }
+  }
+
+  return userOs;
+}
+
+async function computeStep5(
+  fromDate: string,
+  toDate: string,
+  auth: string,
+  projectId: string,
+): Promise<Record<string, number>> {
+  // Fetch both sets in parallel
+  const [contactUsers, successUsers] = await Promise.all([
+    exportDistinctIds(fromDate, toDate, auth, projectId,
+      'properties["Location"] == "Car Builder Referral - Contact"'),
+    exportDistinctIds(fromDate, toDate, auth, projectId,
+      'properties["Name"] == "Lead Sales Success Page"'),
+  ]);
+
+  // Intersect: only count success users who also hit the Contact step
+  const osCounts: Record<string, number> = {};
+  for (const [id, os] of successUsers.entries()) {
+    if (contactUsers.has(id)) {
+      osCounts[os] = (osCounts[os] ?? 0) + 1;
     }
   }
 
@@ -101,6 +167,7 @@ export async function GET(req: NextRequest) {
     );
   }
   const projectId = process.env.MIXPANEL_PROJECT_ID || "";
+  const auth = buildAuth(username, secret);
 
   const forceRefresh = req.nextUrl.searchParams.get("refresh") === "1";
 
@@ -118,20 +185,25 @@ export async function GET(req: NextRequest) {
   const toDate = fmt(to);
 
   try {
-    const results = await Promise.all(
-      FUNNEL_STEPS.map((step) =>
-        querySegmentation(step.event, fromDate, toDate, username, secret, projectId, step.where),
+    // Steps 1-4 via Segmentation API + Step 5 via Export intersection
+    const [segResults, step5Counts] = await Promise.all([
+      Promise.all(
+        SEGMENTATION_STEPS.map((step) =>
+          querySegmentation(fromDate, toDate, auth, projectId, step.where),
+        ),
       ),
-    );
+      computeStep5(fromDate, toDate, auth, projectId),
+    ]);
 
-    const data = {
-      steps: FUNNEL_STEPS.map((step, i) => ({
+    const steps = [
+      ...SEGMENTATION_STEPS.map((step, i) => ({
         name: step.name,
-        counts: results[i],
+        counts: segResults[i],
       })),
-      from: fromDate,
-      to: toDate,
-    };
+      { name: "Lead Success (via Contact)", counts: step5Counts },
+    ];
+
+    const data = { steps, from: fromDate, to: toDate };
 
     await setCache(CACHE_KEY, data);
     return NextResponse.json(data);
