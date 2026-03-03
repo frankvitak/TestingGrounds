@@ -39,9 +39,9 @@ export function AllstateTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Track whether we've loaded data at least once (to auto-refetch on unit/countType change)
   const [hasLoaded, setHasLoaded] = useState(false);
 
+  // Always fetch hourly data — daily is derived client-side
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
     setError(null);
@@ -51,7 +51,7 @@ export function AllstateTab() {
       from: FROM_DATE,
       to,
       event: "Page View",
-      unit,
+      unit: "hour",
       type: countType,
     });
     if (forceRefresh) params.set("refresh", "1");
@@ -68,8 +68,7 @@ export function AllstateTab() {
         const todayStr = new Date().toISOString().slice(0, 10);
         const series = rawSeries.filter((d) => {
           const norm = d.replace("T", " ");
-          if (unit === "hour") return norm >= startNorm && norm.slice(0, 10) <= todayStr;
-          return norm.slice(0, 10) <= todayStr;
+          return norm >= startNorm && norm.slice(0, 10) <= todayStr;
         });
 
         const toSD = (buckets: Record<string, number>): SeriesData => {
@@ -86,23 +85,25 @@ export function AllstateTab() {
         setError(err.message);
         setLoading(false);
       });
-  }, [unit, countType]);
+  }, [countType]);
 
-  // Auto-refetch when unit or countType changes (after initial load)
+  // Re-fetch when countType changes (unique vs total requires different Mixpanel query)
   useEffect(() => {
     if (hasLoaded) fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unit, countType]);
+  }, [countType]);
 
-  // Apply before/after filter to the raw data
+  // Aggregate hourly data into daily totals
   const withWidget = useMemo(() => {
     if (!rawWithWidget) return null;
-    return applyTimeFilter(rawWithWidget, timeFilter, unit);
+    const aggregated = unit === "day" ? aggregateToDaily(rawWithWidget) : rawWithWidget;
+    return applyTimeFilter(aggregated, timeFilter, unit);
   }, [rawWithWidget, timeFilter, unit]);
 
   const withoutWidget = useMemo(() => {
     if (!rawWithoutWidget) return null;
-    return applyTimeFilter(rawWithoutWidget, timeFilter, unit);
+    const aggregated = unit === "day" ? aggregateToDaily(rawWithoutWidget) : rawWithoutWidget;
+    return applyTimeFilter(aggregated, timeFilter, unit);
   }, [rawWithoutWidget, timeFilter, unit]);
 
   const hasData = withWidget !== null && withoutWidget !== null;
@@ -258,6 +259,18 @@ export function AllstateTab() {
       </div>
     </div>
   );
+}
+
+// ─── Aggregate hourly → daily ───────────────────────────────────────
+function aggregateToDaily(data: SeriesData): SeriesData {
+  const dayMap = new Map<string, number>();
+  data.series.forEach((s, i) => {
+    const day = s.slice(0, 10); // "2026-02-25 13:00:00" → "2026-02-25"
+    dayMap.set(day, (dayMap.get(day) ?? 0) + data.values[i]);
+  });
+  const series = [...dayMap.keys()].sort();
+  const values = series.map((d) => dayMap.get(d)!);
+  return { series, values, total: values.reduce((a, b) => a + b, 0) };
 }
 
 // ─── Time filter helper ─────────────────────────────────────────────
@@ -670,9 +683,10 @@ function SingleMetricChart({
   unit: TimeUnit;
   countType: CountType;
 }) {
-  const [data, setData] = useState<SeriesData | null>(null);
+  const [rawData, setRawData] = useState<SeriesData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const fetchData = useCallback((forceRefresh = false) => {
     setLoading(true);
@@ -684,7 +698,7 @@ function SingleMetricChart({
       to,
       event,
       where,
-      unit,
+      unit: "hour",
       type: countType,
     });
     if (forceRefresh) params.set("refresh", "1");
@@ -700,18 +714,28 @@ function SingleMetricChart({
         const todayStr = new Date().toISOString().slice(0, 10);
         const series = rawSeries.filter((d) => {
           const norm = d.replace("T", " ");
-          if (unit === "hour") return norm >= startNorm && norm.slice(0, 10) <= todayStr;
-          return norm.slice(0, 10) <= todayStr;
+          return norm >= startNorm && norm.slice(0, 10) <= todayStr;
         });
         const values = series.map((d) => json.values[d] ?? 0);
-        setData({ series, values, total: values.reduce((a, b) => a + b, 0) });
+        setRawData({ series, values, total: values.reduce((a, b) => a + b, 0) });
+        setHasLoaded(true);
         setLoading(false);
       })
       .catch((err) => {
         setError(err.message);
         setLoading(false);
       });
-  }, [event, where, unit, countType]);
+  }, [event, where, countType]);
+
+  useEffect(() => {
+    if (hasLoaded) fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countType]);
+
+  const data = useMemo(() => {
+    if (!rawData) return null;
+    return unit === "day" ? aggregateToDaily(rawData) : rawData;
+  }, [rawData, unit]);
 
   const formatLabel = (s: string) => {
     if (unit === "hour") {
