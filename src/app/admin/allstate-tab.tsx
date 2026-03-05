@@ -11,6 +11,8 @@ const START_EST = "2026-02-25 12:00:00";
 // Autochecked: Feb 26, 2026 10:00 AM EST
 const AUTOCHECKED_EST = "2026-02-26 10:00:00";
 const FROM_DATE = "2026-02-25";
+// VDP CTA go-live: Mar 5, 2026 2:00 PM EST
+const VDP_START_EST = "2026-03-05 14:00:00";
 
 type TimeUnit = "hour" | "day";
 type CountType = "unique" | "general";
@@ -76,8 +78,8 @@ export function AllstateTab() {
           return { series, values, total: values.reduce((a, b) => a + b, 0) };
         };
 
-        setRawWithWidget(toSD(json.widget || {}));
-        setRawWithoutWidget(toSD(json.noWidget || {}));
+        setRawWithWidget(trimTrailingZeros(toSD(json.widget || {})));
+        setRawWithoutWidget(trimTrailingZeros(toSD(json.noWidget || {})));
         setHasLoaded(true);
         setLoading(false);
       })
@@ -176,6 +178,7 @@ export function AllstateTab() {
           event="CTA"
           unit={unit}
           countType={countType}
+          startEst={VDP_START_EST}
         />
 
         {/* Refresh control — right-aligned */}
@@ -305,6 +308,36 @@ function applyTimeFilter(data: SeriesData, filter: TimeFilter, unit: TimeUnit): 
   const series = indices.map((i) => data.series[i]);
   const values = indices.map((i) => data.values[i]);
   return { series, values, total: values.reduce((a, b) => a + b, 0) };
+}
+
+// ─── Trim trailing zero-buckets (future hours with no data yet) ──────
+function trimTrailingZeros(data: SeriesData): SeriesData {
+  let end = data.values.length;
+  while (end > 1 && data.values[end - 1] === 0) end--;
+  return {
+    series: data.series.slice(0, end),
+    values: data.values.slice(0, end),
+    total: data.total, // sum is unchanged — zeros contribute nothing
+  };
+}
+
+// ─── Format "as of" label for last data point ────────────────────────
+function formatAsOf(s: string, unit: TimeUnit): string {
+  if (unit === "day") {
+    const match = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return s;
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return `${months[parseInt(match[2], 10) - 1]} ${parseInt(match[3], 10)}`;
+  }
+  const match = s.match(/(\d{4})-(\d{2})-(\d{2})[\sT](\d{2})/);
+  if (!match) return s;
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const mon = months[parseInt(match[2], 10) - 1];
+  const day = parseInt(match[3], 10);
+  const h = parseInt(match[4], 10);
+  const ampm = h >= 12 ? "pm" : "am";
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${mon} ${day}, ${h12}${ampm} EST`;
 }
 
 // ─── Toggle Group ───────────────────────────────────────────────────
@@ -544,6 +577,11 @@ function OverlayChart({
           <h4 className="text-sm font-bold">Widget vs No Widget</h4>
           <p className="text-xs text-muted-foreground mt-0.5">
             {unit === "hour" ? "Hourly" : "Daily"} traffic since launch
+            {allDates.length > 0 && (
+              <span className="ml-2 text-[10px] bg-muted rounded px-1.5 py-0.5">
+                as of {formatAsOf(allDates[allDates.length - 1], unit)}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -683,6 +721,7 @@ function SingleMetricChart({
   event,
   unit,
   countType,
+  startEst = START_EST,
 }: {
   title: string;
   description: string;
@@ -692,6 +731,7 @@ function SingleMetricChart({
   event: string;
   unit: TimeUnit;
   countType: CountType;
+  startEst?: string;
 }) {
   const [rawData, setRawData] = useState<SeriesData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -703,8 +743,9 @@ function SingleMetricChart({
     setError(null);
     const to = "2026-12-31";
 
+    const fromDate = startEst.slice(0, 10); // derive from date from startEst
     const params = new URLSearchParams({
-      from: FROM_DATE,
+      from: fromDate,
       to,
       event,
       where,
@@ -720,14 +761,15 @@ function SingleMetricChart({
       })
       .then((json) => {
         const rawSeries = json.series || [];
-        const startNorm = START_EST.replace("T", " ");
+        const startNorm = startEst.replace("T", " ");
         const todayStr = new Date().toISOString().slice(0, 10);
         const series = rawSeries.filter((d) => {
           const norm = d.replace("T", " ");
           return norm >= startNorm && norm.slice(0, 10) <= todayStr;
         });
         const values = series.map((d) => json.values[d] ?? 0);
-        setRawData({ series, values, total: values.reduce((a, b) => a + b, 0) });
+        const raw: SeriesData = { series, values, total: values.reduce((a, b) => a + b, 0) };
+        setRawData(trimTrailingZeros(raw));
         setHasLoaded(true);
         setLoading(false);
       })
@@ -735,7 +777,7 @@ function SingleMetricChart({
         setError(err.message);
         setLoading(false);
       });
-  }, [event, where, countType]);
+  }, [event, where, countType, startEst]);
 
   // Auto-load on mount
   useEffect(() => {
@@ -904,6 +946,11 @@ function SingleMetricChart({
               <p className="text-[11px] text-muted-foreground ml-[18px]">
                 {total > 0 ? (data.total / total).toFixed(1) : "0"} avg/{unit === "hour" ? "hr" : "day"}
               </p>
+              {data.series.length > 0 && (
+                <p className="text-[10px] text-muted-foreground/60 ml-[18px] mt-2">
+                  as of {formatAsOf(data.series[data.series.length - 1], unit)}
+                </p>
+              )}
             </div>
           </div>
         );
