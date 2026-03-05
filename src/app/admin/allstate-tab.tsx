@@ -87,6 +87,12 @@ export function AllstateTab() {
       });
   }, [countType]);
 
+  // Auto-load on mount
+  useEffect(() => {
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Re-fetch when countType changes (unique vs total requires different Mixpanel query)
   useEffect(() => {
     if (hasLoaded) fetchData();
@@ -160,21 +166,28 @@ export function AllstateTab() {
 
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
-        {/* Load controls — right-aligned */}
+        {/* VDP CTA clicks — top chart */}
+        <SingleMetricChart
+          title="VDP CTA Clicks"
+          description="Users who clicked the Allstate CTA on a Vehicle Detail Page"
+          icon={<MousePointerClick className="size-5 text-orange-500" />}
+          color="#f97316"
+          where='properties["Location"] == "VDP" and properties["Name"] == "Allstate"'
+          event="CTA"
+          unit={unit}
+          countType={countType}
+        />
+
+        {/* Refresh control — right-aligned */}
         <div className="flex items-center justify-end gap-3">
-          {hasData && (
-            <button
-              onClick={() => fetchData(true)}
-              disabled={loading}
-              className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
-            >
-              Force Refresh
-            </button>
-          )}
-          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
-            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
-            {hasData ? "Reload" : "Load Data"}
-          </Button>
+          <button
+            onClick={() => fetchData(true)}
+            disabled={loading}
+            className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
+          >
+            {loading ? <Loader2 className="size-3 animate-spin inline mr-1" /> : null}
+            Force Refresh
+          </button>
         </div>
 
         {hasData && (
@@ -213,11 +226,8 @@ export function AllstateTab() {
         {/* States */}
         {!hasData && !loading && !error && (
           <div className="rounded-xl border-2 border-dashed p-12 text-center">
-            <div className="size-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-3">
-              <BarChart3 className="size-5 text-muted-foreground" />
-            </div>
-            <p className="text-sm font-medium text-muted-foreground">No data loaded</p>
-            <p className="text-xs text-muted-foreground mt-1">Click <strong>Load Data</strong> to fetch widget performance metrics</p>
+            <Loader2 className="size-6 animate-spin text-primary mx-auto mb-3" />
+            <p className="text-sm font-medium text-muted-foreground">Loading widget performance…</p>
           </div>
         )}
         {loading && (
@@ -727,6 +737,13 @@ function SingleMetricChart({
       });
   }, [event, where, countType]);
 
+  // Auto-load on mount
+  useEffect(() => {
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-fetch when countType changes
   useEffect(() => {
     if (hasLoaded) fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -771,19 +788,13 @@ function SingleMetricChart({
           </div>
         </div>
         <div className="flex items-center gap-3">
-          {data && (
-            <button
-              onClick={() => fetchData(true)}
-              disabled={loading}
-              className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
-            >
-              Force Refresh
-            </button>
-          )}
-          <Button size="sm" variant="outline" onClick={() => fetchData()} disabled={loading}>
-            {loading ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <BarChart3 className="size-3.5 mr-1.5" />}
-            {data ? "Reload" : "Load Data"}
-          </Button>
+          <button
+            onClick={() => fetchData(true)}
+            disabled={loading}
+            className="text-[10px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30"
+          >
+            {loading ? <Loader2 className="size-3 animate-spin inline" /> : "↻ Refresh"}
+          </button>
         </div>
       </div>
 
@@ -802,8 +813,9 @@ function SingleMetricChart({
       )}
 
       {!data && !loading && !error && (
-        <div className="rounded-lg border-2 border-dashed p-8 text-center text-sm text-muted-foreground">
-          Click <strong>Load Data</strong> to fetch this metric
+        <div className="rounded-lg border-2 border-dashed p-8 text-center">
+          <Loader2 className="size-5 animate-spin text-primary mx-auto mb-2" />
+          <p className="text-sm text-muted-foreground">Loading…</p>
         </div>
       )}
 
