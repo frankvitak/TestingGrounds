@@ -23,16 +23,22 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const users = await getApprovedUsers();
-  const kvAvailable = isKvConfigured();
-
-  // Domain check always wins; KV list is additive for external users
-  const isAllowed = isAdminEmail(email) || (kvAvailable ? users.includes(email) : false);
-  if (!isAllowed) {
-    return NextResponse.json({ error: "Not approved" }, { status: 403 });
+  // Domain check short-circuits before any KV call — caredge.com/joinyaa.com can never be locked out
+  if (isAdminEmail(email)) {
+    const users = await getApprovedUsers().catch(() => [email]);
+    return NextResponse.json({ users });
   }
 
-  return NextResponse.json({ users: kvAvailable ? users : [email] });
+  // External users must be in the KV list
+  const kvAvailable = isKvConfigured();
+  if (!kvAvailable) {
+    return NextResponse.json({ error: "Not approved" }, { status: 403 });
+  }
+  const users = await getApprovedUsers();
+  if (!users.includes(email)) {
+    return NextResponse.json({ error: "Not approved" }, { status: 403 });
+  }
+  return NextResponse.json({ users });
 }
 
 export async function POST(req: NextRequest) {
@@ -46,7 +52,7 @@ export async function POST(req: NextRequest) {
   }
 
   const users = await getApprovedUsers();
-  if (!users.includes(email)) {
+  if (!isAdminEmail(email) && !users.includes(email)) {
     return NextResponse.json({ error: "Not approved" }, { status: 403 });
   }
 
@@ -76,7 +82,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   const users = await getApprovedUsers();
-  if (!users.includes(email)) {
+  if (!isAdminEmail(email) && !users.includes(email)) {
     return NextResponse.json({ error: "Not approved" }, { status: 403 });
   }
 
