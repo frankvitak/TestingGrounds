@@ -26,8 +26,8 @@ export async function GET() {
   const users = await getApprovedUsers();
   const kvAvailable = isKvConfigured();
 
-  // When KV isn't available (local dev), fall back to domain check
-  const isAllowed = kvAvailable ? users.includes(email) : isAdminEmail(email);
+  // Domain check always wins; KV list is additive for external users
+  const isAllowed = isAdminEmail(email) || (kvAvailable ? users.includes(email) : false);
   if (!isAllowed) {
     return NextResponse.json({ error: "Not approved" }, { status: 403 });
   }

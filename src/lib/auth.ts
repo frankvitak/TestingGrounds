@@ -30,8 +30,10 @@ export async function getApprovedUsers(): Promise<string[]> {
 
 export async function isApprovedUser(email: string | undefined | null): Promise<boolean> {
   if (!email) return false;
+  // Domain check always wins — caredge.com / joinyaa.com can never be locked out by KV
+  if (isAdminEmail(email)) return true;
   // Fall back to domain check when KV isn't configured (local dev)
-  if (!isKvConfigured()) return isAdminEmail(email);
+  if (!isKvConfigured()) return false;
   const list = await getApprovedUsers();
   return list.includes(email.toLowerCase());
 }
