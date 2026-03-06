@@ -310,6 +310,20 @@ function applyTimeFilter(data: SeriesData, filter: TimeFilter, unit: TimeUnit): 
   return { series, values, total: values.reduce((a, b) => a + b, 0) };
 }
 
+// ─── Nice integer Y-axis ticks (no duplicates) ───────────────────────
+function niceIntTicks(maxVal: number): number[] {
+  if (maxVal === 0) return [0];
+  const maxTicks = 5;
+  if (maxVal < maxTicks) {
+    // Show every integer from 0 to maxVal
+    return Array.from({ length: maxVal + 1 }, (_, i) => i);
+  }
+  const step = Math.ceil(maxVal / (maxTicks - 1));
+  const ticks: number[] = [];
+  for (let v = 0; v <= maxVal; v += step) ticks.push(v);
+  return ticks;
+}
+
 // ─── Trim trailing zero-buckets (future hours with no data yet) ──────
 function trimTrailingZeros(data: SeriesData): SeriesData {
   let end = data.values.length;
@@ -601,11 +615,10 @@ function OverlayChart({
         <div className="flex-1 min-w-0 overflow-x-auto">
           <svg viewBox={`0 0 ${W} ${H}`} className={needsScroll ? "" : "w-full"} width={needsScroll ? W : undefined}>
             {/* Y grid */}
-            {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
-              const y = PAD_T + chartH * (1 - pct);
-              const val = Math.round(maxVal * pct);
+            {niceIntTicks(maxVal).map((val) => {
+              const y = PAD_T + chartH * (1 - val / maxVal);
               return (
-                <g key={pct}>
+                <g key={val}>
                   <line x1={PAD_L} x2={W - PAD_R} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.06} />
                   <text x={PAD_L - 8} y={y + 3} textAnchor="end" className="fill-muted-foreground" fontSize={9}>{val}</text>
                 </g>
@@ -893,11 +906,10 @@ function SingleMetricChart({
           <div className="flex gap-5">
             <div className="flex-1 min-w-0 overflow-x-auto">
               <svg viewBox={`0 0 ${W} ${H}`} className={needsScroll ? "" : "w-full"} width={needsScroll ? W : undefined}>
-                {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
-                  const y = PAD_T + chartH * (1 - pct);
-                  const val = Math.round(maxVal * pct);
+                {niceIntTicks(maxVal).map((val) => {
+                  const y = PAD_T + chartH * (1 - val / maxVal);
                   return (
-                    <g key={pct}>
+                    <g key={val}>
                       <line x1={PAD_L} x2={W - PAD_R} y1={y} y2={y} stroke="currentColor" strokeOpacity={0.06} />
                       <text x={PAD_L - 8} y={y + 3} textAnchor="end" className="fill-muted-foreground" fontSize={9}>{val}</text>
                     </g>
