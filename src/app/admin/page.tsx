@@ -5,6 +5,13 @@ import { useState, useEffect } from "react";
 import { AdminClient } from "./admin-client";
 import { Shield } from "lucide-react";
 
+const ADMIN_DOMAINS = ["caredge.com", "joinyaa.com"];
+
+function isDomainAdmin(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase();
+  return ADMIN_DOMAINS.includes(domain ?? "");
+}
+
 export default function AdminPage() {
   const { user, isLoaded, isSignedIn } = useUser();
   const [approved, setApproved] = useState<boolean | null>(null);
@@ -13,6 +20,11 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
+    // Domain users are always approved — skip the API call entirely
+    if (isDomainAdmin(email)) {
+      setApproved(true);
+      return;
+    }
     fetch("/api/approved-users")
       .then((r) => {
         if (r.status === 403) {
@@ -24,7 +36,7 @@ export default function AdminPage() {
         }
       })
       .catch(() => setApproved(false));
-  }, [isLoaded, isSignedIn]);
+  }, [isLoaded, isSignedIn, email]);
 
   if (!isLoaded) return null;
 
